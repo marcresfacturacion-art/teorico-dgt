@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0057a8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Pregunta del teórico</title>
+<meta name="claude:search" content="Mini test del examen teórico del carné de conducir B con una pregunta cada vez que se abre, organizado por los temas del permiso B. Se responde eligiendo entre tres opciones, algunas con señales de tráfico dibujadas, se ve si es correcta y por qué, y la app repite más las preguntas falladas. Estilo de señal de tráfico azul y blanca, pensado para el móvil.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--blue:#0057a8;--bg:light-dark(#eef3f9,#0b1524);--card:light-dark(#fff,#142236);--ink:light-dark(#0d1b2a,#eaf1fa);--mut:light-dark(#4f5f73,#9fb0c6);--line:light-dark(#d5dfeb,#263a55);--ok:#1f8a3b;--ko:#d1202a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Overpass,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+button,select{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:3px solid #ffc72c;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--blue);color:#fff;padding:16px 16px 54px}
+.top{max-width:640px;margin:0 auto;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.sign{width:40px;height:40px;border-radius:50%;background:#fff;display:grid;place-items:center;flex:none}
+.sign span{width:30px;height:30px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font-weight:800;font-size:15px}
+h1{font-size:20px;line-height:1.1;margin:0;font-weight:800;flex:1}
+.stats{display:flex;gap:16px;font-size:14px;opacity:.95}
+.stats b{font-size:18px;display:block;line-height:1}
+.temas{max-width:640px;margin:12px auto 0}
+.temas select{width:100%;min-height:44px;border-radius:10px;border:0;padding:8px 12px;font-size:16px;background:rgba(255,255,255,.16);color:#fff;font-weight:600}
+.temas option{color:#0d1b2a;background:#fff}
+</style>
+<header>
+  <div class="top">
+    <div class="sign" aria-hidden="true"><span>B</span></div>
+    <h1>Pregunta del teórico</h1>
+    <div class="stats">
+      <div><b id="sHoy">0</b>hoy</div>
+      <div><b id="sPct">–</b>aciertos</div>
+      <div><b id="sKo">0</b>a repasar</div>
+    </div>
+  </div>
+  <div class="temas"><select id="tema-sel" aria-label="Tema"></select></div>
+</header>
+
+<style>
+main{max-width:640px;margin:-38px auto 0;padding:0 12px 32px}
+.card{background:var(--card);border-radius:16px;padding:20px 18px;box-shadow:0 6px 24px rgba(0,30,70,.12)}
+.tema{font-size:13px;color:var(--mut);font-weight:600;margin:0 0 6px}
+.img{display:flex;justify-content:center;margin:2px 0 14px}
+.img svg{width:132px;height:132px}
+.q{font-size:21px;line-height:1.3;font-weight:800;margin:0 0 18px}
+.opts{display:grid;gap:10px}
+.opt{display:flex;gap:12px;align-items:flex-start;text-align:start;background:transparent;border:2px solid var(--line);border-radius:12px;padding:12px;min-height:52px}
+.opt i{font-style:normal;flex:none;width:28px;height:28px;border-radius:50%;border:2px solid currentColor;display:grid;place-items:center;font-weight:800;font-size:14px}
+.opt:not(:disabled):hover{border-color:var(--blue)}
+.opt.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent)}
+.opt.ko{border-color:var(--ko);background:color-mix(in srgb,var(--ko) 12%,transparent)}
+.opt:disabled{cursor:default}
+.fb{margin-top:16px;border-radius:12px;padding:14px 16px;color:#fff;display:none}
+.fb.show{display:block}
+.fb strong{display:block;font-size:19px}
+.fb p{margin:4px 0 0}
+.next{margin-top:14px;width:100%;min-height:52px;border:0;border-radius:12px;background:var(--blue);color:#fff;font-weight:800;font-size:18px;display:none}
+.next.show{display:block}
+.foot{font-size:13px;color:var(--mut);text-align:center;margin:18px 4px 0}
+.foot button{background:none;border:0;text-decoration:underline;color:var(--mut);font-size:13px;padding:8px}
+</style>
+<main>
+  <div class="card">
+    <p class="tema" id="tema"></p>
+    <div class="img" id="img"></div>
+    <p class="q" id="q">Cargando pregunta…</p>
+    <div class="opts" id="opts"></div>
+    <div class="fb" id="fb"></div>
+    <button class="next" id="next">Otra pregunta</button>
+  </div>
+  <p class="foot"><span id="total"></span> preguntas de práctica según el Reglamento General de Circulación y el temario oficial de la DGT (diciembre de 2026). Si alguna no cuadra con tu temario, manda lo que diga el temario.<br><button id="reset">Borrar mis estadísticas</button></p>
+</main>
+
+<script>
+const TEMAS=["Definiciones generales","Normas generales de comportamiento","Pesos, dimensiones y transporte","Seguridad vial","La vía","Velocidad","Intersecciones","Maniobras","Alumbrado","Señales","Documentos, mandos y reglaje","Accidentes","Mecánica y mantenimiento","Técnicas de conducción"];
+const Q=[];
+function T(t,list,pre=''){list.forEach((x,i)=>Q.push({id:pre+t+'-'+i,t,q:x[0],o:x[1],c:x[2],e:x[3],img:x[4]||'',top:pre==='top'}))}
+</script>
+<script>
+T(0,[
+["Un ciclo es un vehículo…",["de dos ruedas accionado por un motor","de al menos dos ruedas, movido por la fuerza de quien lo ocupa, sobre todo con pedales","de dos o más ruedas, con motor o con pedales"],1,"Ciclo: al menos dos ruedas y movido por la energía muscular de sus ocupantes, normalmente con pedales."],
+["Una bicicleta es…",["un ciclo de dos ruedas","un ciclo de tres ruedas","un ciclomotor ligero"],0,"La bicicleta es el ciclo de dos ruedas."],
+["¿Qué velocidad máxima por construcción tiene un ciclomotor?",["45 km/h","25 km/h","60 km/h"],0,"Los ciclomotores no superan los 45 km/h por construcción (y, si son de combustión, 50 cm³)."],
+["Una motocicleta es un vehículo de dos ruedas con…",["más de 50 cm³ (si es de combustión) o más de 45 km/h por construcción","más de 125 cm³","cualquier motor"],0,"Lo que la separa del ciclomotor: más de 50 cm³ o más de 45 km/h de velocidad máxima por construcción."],
+["¿Cuántas plazas, contando la del conductor, puede tener como máximo un turismo?",["7","9","8"],1,"Turismo: transporte de personas, hasta 9 plazas incluido el conductor. Con más de 9 es un autobús."],
+["Un automóvil para transportar personas con más de 9 plazas, incluido el conductor, es…",["un autobús","un turismo","un vehículo mixto"],0,"Más de 9 plazas incluido el conductor: autobús."],
+["En un coche de autoescuela, ¿quién es el conductor a efectos legales?",["El alumno","El profesor, que está a cargo de los mandos adicionales","Los dos"],1,"En vehículos de aprendizaje, el conductor es quien está a cargo de los mandos adicionales."],
+["¿Es peatón quien camina empujando su bicicleta?",["Sí","No, sigue siendo conductor","Solo en zona urbana"],0,"También son peatones quienes llevan a pie una bicicleta o ciclomotor de dos ruedas, o empujan un cochecito o una silla de ruedas."],
+["La persona a cuyo nombre está inscrito un vehículo en el Registro de la DGT es…",["el conductor habitual","el titular","el arrendatario"],1,"Titular: la persona a cuyo nombre figura el vehículo en el Registro de Vehículos."],
+["Un vehículo de movilidad personal (patinete eléctrico) tiene una velocidad máxima por diseño…",["entre 6 y 25 km/h","de hasta 45 km/h","de hasta 15 km/h"],0,"VMP: una o más ruedas, una sola plaza, motor eléctrico y entre 6 y 25 km/h."],
+["Un remolque ligero es el que tiene una masa máxima autorizada…",["de hasta 750 kg","de hasta 500 kg","de hasta 1.000 kg"],0,"Remolque ligero: MMA no superior a 750 kg."],
+["¿Qué velocidad máxima por construcción tiene un cuatriciclo ligero?",["45 km/h","70 km/h","90 km/h"],0,"Los cuatriciclos ligeros, como los ciclomotores, no pasan de 45 km/h."],
+["Un tractor agrícola es un vehículo…",["especial","turismo","mixto"],0,"Tractores y maquinaria agrícola o de obras son vehículos especiales."],
+["El automóvil preparado para llevar personas y mercancías a la vez, con hasta 9 plazas incluido el conductor, es…",["un vehículo mixto adaptable","un furgón","un autobús"],0,"Vehículo mixto adaptable: personas y mercancías, simultáneamente o no, con hasta 9 plazas."],
+["¿Es prioritaria una ambulancia que circula sin las señales luminosas y acústicas encendidas?",["Sí, siempre","No, solo cuando va en servicio de urgencia y lo indica con sus señales","Solo en ciudad"],1,"Policía, bomberos, ambulancias… son prioritarios solo cuando van en servicio urgente y lo señalan."],
+["¿Cuál es la masa máxima autorizada de los vehículos que se pueden conducir con el permiso B?",["3.500 kg","4.250 kg","3.000 kg"],0,"Con el B: automóviles de hasta 3.500 kg de MMA y hasta 9 plazas incluido el conductor."],
+["Con el permiso B se puede arrastrar un remolque de más de 750 kg si…",["la MMA del conjunto no supera 3.500 kg","nunca","tiene dos ejes"],0,"Remolque de más de 750 kg: solo si el conjunto (coche + remolque) no pasa de 3.500 kg de MMA."],
+["¿A qué edad se puede obtener el permiso B?",["17 años","18 años","16 años"],1,"Edad mínima para el permiso B: 18 años."],
+["El conductor de un vehículo es…",["el titular","la persona que maneja el mecanismo de dirección o va al mando del vehículo","el que paga el seguro"],1,"Conductor: quien maneja la dirección o va al mando, aunque el vehículo no sea suyo."]
+]);
+
+</script><script>
+T(1,[
+["¿Quién está obligado a someterse a la prueba de alcohol si se la pide un agente?",["Solo los conductores profesionales","Todos los conductores y los usuarios de la vía implicados en un accidente","Solo los conductores de turismos"],1,"Cualquier conductor, y también los demás usuarios implicados en un accidente."],
+["Su coche está parado en el lado derecho de la calzada. ¿Por dónde puede bajar usted, el conductor?",["Siempre por la derecha","Por la izquierda, con precaución","Nunca por la izquierda"],1,"Los pasajeros, mejor por el lado más cercano al borde. El conductor puede bajar por la izquierda si se asegura de que no hay peligro."],
+["Tasa máxima de alcohol para un conductor en general (diciembre de 2026):",["0,25 mg/l en aire espirado (0,5 g/l en sangre)","0,15 mg/l en aire espirado","0,5 mg/l en aire espirado"],0,"General: 0,5 g/l en sangre o 0,25 mg/l en aire. Hay una propuesta para bajarla a 0,2 g/l, todavía en tramitación."],
+["Tasa máxima de alcohol para conductores noveles y profesionales:",["0,25 mg/l en aire espirado","0,15 mg/l en aire espirado (0,3 g/l en sangre)","0,0 mg/l"],1,"Noveles (los 2 primeros años con el permiso) y profesionales: 0,3 g/l en sangre o 0,15 mg/l en aire."],
+["Conducir con más de 0,60 mg/l de alcohol en aire espirado (1,2 g/l en sangre) es…",["una infracción leve","un delito","una infracción grave sin más"],1,"A partir de esa tasa, el Código Penal lo considera delito."],
+["Negarse a hacer la prueba de alcohol cuando la pide un agente es…",["una infracción leve","un delito","algo permitido si no ha bebido"],1,"Negarse a las pruebas de alcohol o drogas es delito."],
+["¿Se puede conducir con presencia de drogas en el organismo aunque no se noten efectos?",["Sí","No, está prohibido","Sí, si han pasado 24 horas"],1,"Está prohibido conducir con presencia de drogas en el organismo (salvo medicamentos prescritos que no afecten a la conducción)."],
+["Conducir con manifiesta temeridad y poniendo en peligro concreto la vida de otros es…",["una infracción leve","un delito","una infracción administrativa sin más"],1,"La conducción temeraria con peligro concreto es delito."],
+["¿Se puede hablar por teléfono con un sistema de manos libres?",["Sí, siempre que no use cascos ni auriculares","No, nunca","Solo parado en el arcén"],0,"El manos libres está permitido; lo prohibido es sujetar el móvil o usar cascos o auriculares."],
+["¿Puede programar el navegador mientras circula?",["Sí","No, debe hacerlo con el vehículo parado","Solo en autovía"],1,"Está prohibido manipular el navegador en marcha. Prográmelo antes de salir o parado en lugar seguro."],
+["¿Está permitido tirar una colilla por la ventanilla?",["Sí, si está apagada","No, está prohibido","Solo en autovía"],1,"Está prohibido arrojar a la vía objetos que puedan causar incendios o accidentes."],
+["¿Cuándo puede el conductor no llevar el cinturón?",["Al hacer marcha atrás o estacionar","En trayectos cortos por ciudad","Nunca hay excepciones"],0,"Una de las excepciones es al hacer marcha atrás o maniobras de estacionamiento."],
+["El casco en moto es obligatorio…",["solo fuera de poblado","siempre, para el conductor y el pasajero","solo para el conductor"],1,"Casco homologado obligatorio para conductor y pasajero en cualquier vía."],
+["¿Cuándo es obligatorio el casco para un ciclista adulto?",["Siempre, en cualquier vía","En vías interurbanas (desde octubre de 2026, sin excepciones)","Nunca"],1,"Adultos: en vías interurbanas. Menores de 16 años: en todas las vías."],
+["¿Deben llevar casco los ciclistas menores de 16 años en ciudad?",["Sí","No","Solo de noche"],0,"Desde 2022, los menores de 16 lo llevan en cualquier vía, también en ciudad."],
+["¿Qué edad mínima general se exige para ir de pasajero en una moto?",["10 años","12 años","14 años"],1,"12 años. Desde los 7 se permite si conduce el padre, la madre, el tutor o un adulto autorizado, y con casco."],
+["Fuera de poblado, si no hay acera ni zona peatonal, el peatón debe ir…",["por la derecha","por la izquierda","por donde quiera"],1,"Por la izquierda, para ver de frente a los vehículos que se le acercan."],
+["Al girar en una intersección, si hay peatones cruzando la calle a la que se incorpora…",["tiene usted prioridad","debe cederles el paso","pasa el que llegue antes"],1,"Al girar, cede el paso a los peatones que cruzan la calzada a la que entra, aunque no haya paso de peatones."],
+["¿Se puede usar el claxon en poblado?",["Sí, para saludar","Solo para evitar un accidente o en caso de emergencia","Siempre que haya atasco"],1,"En poblado, las señales acústicas solo para evitar un accidente (o en vehículos de urgencia)."],
+["¿Puede conducir con auriculares conectados a un aparato de sonido?",["Sí, con volumen bajo","No, está prohibido","Sí, en un solo oído"],1,"Prohibido conducir con auriculares o cascos conectados a aparatos de sonido."]
+]);
+
+</script><script>
+T(2,[
+["¿Qué señal se coloca en la parte trasera de una carga que sobresale del vehículo?",["La V-20: panel cuadrado con franjas rojas y blancas","Un triángulo de peligro","Una luz amarilla intermitente"],0,"La V-20 se coloca en el extremo de la carga que sobresale. De noche, la carga también debe ir señalizada con luz.","v20"],
+["¿Qué indica esta placa en la parte trasera de un vehículo?",["Que la carga sobresale por detrás","Que es un vehículo lento","Que transporta mercancías peligrosas"],0,"Es la V-20: avisa de que la carga sobresale.","v20"],
+["La masa máxima autorizada (MMA) es…",["la masa del vehículo vacío","la mayor masa con la que se permite circular al vehículo","la masa real en ese momento"],1,"MMA: la masa máxima con la que el vehículo puede circular por las vías públicas."],
+["La masa del vehículo con su equipo fijo, sin conductor, pasajeros ni carga, se llama…",["tara","MMA","masa en carga"],0,"Tara: el vehículo «vacío», con su equipo fijo."],
+["La carga útil de un vehículo es…",["la MMA menos la tara","la tara más la MMA","la masa del conductor"],0,"Carga útil: lo que puede cargar sin pasar de la MMA."],
+["¿Puede un niño menor de 3 años viajar en un coche sin sistema de retención infantil?",["Sí, en brazos y detrás","No","Sí, con el cinturón de un adulto"],1,"Los menores de 3 años no pueden viajar en un vehículo sin sistema de retención adecuado."],
+["Un menor que mide 145 cm, ¿puede ir en el asiento delantero?",["Sí, usando el cinturón del vehículo","No, hasta los 18 años","Solo con sistema de retención"],0,"Los que miden más de 135 cm pueden ir delante con el cinturón (lo ideal es usar alzador hasta 150 cm)."],
+["¿En qué caso puede un niño de 135 cm o menos ir delante?",["Cuando el vehículo no tiene asientos traseros, están ocupados por otros menores o no se puede instalar allí el sistema de retención","Nunca","Si el trayecto es corto"],0,"Son las tres excepciones, y siempre con su sistema de retención adecuado."],
+["Si coloca una silla infantil a contramarcha en el asiento delantero, debe…",["desactivar el airbag frontal del pasajero","no hace falta hacer nada","subir el asiento al máximo"],0,"El airbag frontal golpearía la silla: hay que desactivarlo."],
+["¿Puede viajar en un turismo más gente que el número de plazas autorizadas?",["Sí, si son niños","No","Sí, en trayectos urbanos"],1,"Nunca más personas que plazas autorizadas."],
+["La carga de un vehículo debe ir colocada de forma que…",["no tape luces, placas ni la visión del conductor, ni pueda caerse","solo no se caiga","solo no sobresalga"],0,"La carga no puede arrastrar, caer, ocultar luces o placas, quitar visibilidad ni comprometer la estabilidad."],
+["Una mascota en el coche debe ir…",["suelta, para que esté cómoda","sujeta o separada para que no moleste al conductor","en brazos del copiloto"],1,"Debe ir con arnés, transportín o rejilla separadora para que no interfiera."],
+["¿Puede la carga tapar la placa de matrícula trasera?",["Sí, si es poco tiempo","No","Solo de día"],1,"Placas y luces deben quedar siempre visibles."],
+["Si la carga sobresale por detrás, ¿dónde se coloca la señal V-20?",["En el extremo posterior de la carga","En el techo","En el parabrisas"],0,"En el extremo de la carga, de forma que quede perpendicular al eje del vehículo."],
+["Llevar el maletero sobrecargado hace que…",["el vehículo frene antes","aumente la distancia de frenado y empeore la estabilidad","no cambie nada"],1,"Más peso: más inercia, más distancia de frenado y peor comportamiento en curva."],
+["Cuando lleva mucha carga, conviene…",["bajar la presión de los neumáticos","ajustar la presión de los neumáticos y la altura de los faros según el fabricante","quitar el reposacabezas"],1,"Con carga se suele subir la presión y regular la altura de los faros para no deslumbrar."]
+]);
+
+</script><script>
+T(3,[
+["Al aumentar la velocidad, controlar el vehículo resulta…",["más fácil","más difícil","igual"],1,"A más velocidad, menos tiempo para reaccionar y más difícil mantener el control."],
+["Con alcohol en el organismo, el tiempo de reacción…",["aumenta","disminuye","no cambia"],0,"El alcohol hace que tardemos más en reaccionar."],
+["Tomar café o darse una ducha, ¿elimina el alcohol de la sangre?",["Sí","No, solo el tiempo lo elimina","Solo el café"],1,"Nada acelera la eliminación del alcohol; solo el paso del tiempo."],
+["Un efecto típico del alcohol al volante es…",["más prudencia","una falsa sensación de seguridad","mejor visión nocturna"],1,"El alcohol hace que nos sintamos más seguros de lo que estamos y asumamos más riesgos."],
+["¿Cuál de estos es un síntoma de fatiga?",["Bostezos, picor de ojos y cambios frecuentes de postura","Mejor concentración","Hambre"],0,"Si nota esos síntomas, pare y descanse."],
+["Si nota sueño mientras conduce, lo correcto es…",["abrir la ventanilla y seguir","parar en un lugar seguro y descansar","subir el volumen de la música"],1,"Abrir la ventanilla o poner música no quita el sueño. Hay que parar."],
+["Un medicamento con este pictograma en la caja indica que…",["puede afectar a la capacidad de conducir","es solo para conductores","se puede tomar sin receta"],0,"El triángulo con el coche avisa de que puede afectar a la conducción. Lea el prospecto y consulte al médico.","medicamento"],
+["Los antihistamínicos (para la alergia) pueden producir…",["somnolencia","más reflejos","ningún efecto"],0,"Muchos producen sueño. Consulte el prospecto antes de conducir."],
+["La distancia de detención es la suma de…",["la distancia de reacción y la de frenado","la distancia de frenado y la de seguridad","solo la distancia de frenado"],0,"Distancia de detención = lo que recorre mientras reacciona + lo que recorre frenando."],
+["A 120 km/h, ¿cuántos metros recorre en 2 segundos mirando el móvil?",["Unos 33 metros","Unos 67 metros","Unos 120 metros"],1,"120 km/h son unos 33 m por segundo: en 2 segundos, unos 67 metros a ciegas."],
+["Al aumentar la velocidad, el campo visual del conductor…",["se amplía","se reduce (efecto túnel)","no cambia"],1,"A más velocidad, la vista se concentra en un punto lejano y se pierde visión lateral."],
+["¿Quiénes son usuarios vulnerables de la vía?",["Peatones, ciclistas y motoristas","Conductores de camiones","Conductores de turismos"],0,"Tienen menos protección ante un choque: hay que extremar la precaución con ellos."],
+["El ángulo muerto es…",["la zona que no se ve por los retrovisores","una curva cerrada","la zona detrás del maletero que se ve por el retrovisor interior"],0,"Antes de cambiar de carril, gire un poco la cabeza para comprobarlo."],
+["Después de una comida copiosa, al conducir…",["aumenta la somnolencia","mejora la atención","no influye"],0,"Las digestiones pesadas dan sueño. Coma ligero si va a conducir."],
+["El cannabis al volante…",["no afecta","altera la percepción del tiempo y la distancia","mejora los reflejos"],1,"Altera la percepción, la atención y la coordinación."],
+["El alcohol afecta a la visión porque…",["reduce el campo visual y empeora la adaptación a la oscuridad","mejora la visión de los colores","no la afecta"],0,"Reduce el campo visual, empeora el cálculo de distancias y la recuperación tras un deslumbramiento."],
+["Las emociones fuertes (enfado, estrés) al conducir…",["no influyen","aumentan el riesgo de accidente","mejoran la atención"],1,"Distraen y llevan a conducir de forma más agresiva."],
+["El tiempo de reacción de un conductor en buenas condiciones suele ser de…",["unos 0,1 segundos","alrededor de 1 segundo","unos 5 segundos"],1,"En condiciones normales ronda 0,75–1 segundo, y aumenta con el cansancio, el alcohol o las distracciones."]
+]);
+
+</script><script>
+T(4,[
+["¿Puede una motocicleta circular normalmente por un carril VAO?",["Sí","Solo si lleva pasajero","No, solo pueden turismos"],0,"Las motos pueden usar los carriles VAO. Los turismos, solo con el número mínimo de ocupantes que marque la señal.","vao"],
+["¿Qué indica esta señal?",["Carril para vehículos con alta ocupación (2 o más personas)","Carril para autobuses","Carril de dos sentidos"],0,"VAO: vehículos de alta ocupación, aquí con al menos 2 ocupantes.","vao"],
+["La parte de la carretera destinada a la circulación de vehículos es…",["el arcén","la calzada","la mediana"],1,"Calzada: donde circulan los vehículos. Puede tener uno o varios carriles."],
+["El arcén es…",["una franja junto a la calzada no destinada a automóviles salvo casos excepcionales","un carril más","la zona para peatones en poblado"],0,"Por el arcén pueden circular bicicletas, ciclomotores y otros vehículos lentos; los coches solo en situaciones excepcionales."],
+["¿Qué vía tiene limitados (no prohibidos) los accesos a las propiedades colindantes?",["La autopista","La autovía","La vía de servicio"],1,"Autopista: sin accesos a propiedades colindantes. Autovía: accesos limitados."],
+["¿Qué indica esta señal?",["Inicio de autopista","Paso inferior","Zona de obras"],0,"Señal de autopista: a partir de aquí rigen sus normas.","autopista"],
+["Si el arcén es transitable, ¿qué vehículo debe circular por él?",["Un turismo","Una bicicleta","Una motocicleta"],1,"Bicicletas, ciclomotores y otros vehículos lentos deben circular por el arcén derecho si es transitable."],
+["Al entrar en una autovía por el carril de aceleración…",["tiene usted prioridad","debe ceder el paso a los que ya circulan por la autovía","los de la autovía deben frenar"],1,"Use el carril de aceleración para coger velocidad y cede el paso a los que circulan por la vía."],
+["El carril de deceleración sirve para…",["adelantar","reducir la velocidad al salir de la vía","parar a descansar"],1,"Entre en él pronto y frene ya dentro, sin entorpecer a los de detrás."],
+["En una autovía con tres carriles por sentido, un turismo debe circular normalmente por…",["el carril derecho, y usar los demás cuando lo requiera el tráfico","el carril central","el carril izquierdo"],0,"Por regla general, por el de la derecha. Los otros, para adelantar o cuando el tráfico lo aconseje."],
+["En poblado, en una calzada con varios carriles en el mismo sentido delimitados por marcas…",["puede usar el carril más adecuado para su destino","siempre el derecho","siempre el izquierdo"],0,"En poblado puede elegir el carril que mejor le convenga para su destino."],
+["Al circular por un carril reversible, es obligatorio llevar encendida…",["la luz de cruce","la antiniebla","ninguna luz de día"],0,"En carriles reversibles o habilitados en sentido contrario al habitual, luz de cruce aunque sea de día."],
+["El tramo de carretera que pasa por dentro de un poblado se llama…",["travesía","autovía urbana","vía de servicio"],0,"Travesía: tramo de carretera dentro del casco urbano."],
+["¿Pueden los ciclistas circular por el arcén de una autovía?",["Nunca","Sí, si son mayores de 14 años y no hay señal que lo prohíba","Sí, a cualquier edad"],1,"Mayores de 14 años, por el arcén y salvo que una señal lo prohíba. Los menores de 14 años no pueden."],
+["¿Pueden los turismos circular por el carril bus?",["Sí, si va vacío","No, salvo que la señalización lo permita","Sí, en horario nocturno"],1,"El carril bus es solo para autobuses (y otros vehículos si la señal lo indica, como taxis)."],
+["La mediana es…",["la franja que separa las calzadas de una autovía o autopista","un carril central para adelantar","la línea que separa carriles"],0,"Mediana: zona longitudinal que separa dos calzadas, no destinada a la circulación."],
+["La acera es…",["la zona de la vía reservada a los peatones","un carril para bicicletas","parte del arcén"],0,"Acera: zona longitudinal, elevada o marcada, reservada a los peatones."],
+["¿Pueden circular por autopistas y autovías los ciclomotores?",["Sí","No","Solo por el arcén"],1,"Los ciclomotores tienen prohibido circular por autopistas y autovías."],
+["Un carril es…",["una franja longitudinal de la calzada con anchura para una fila de automóviles que no sean motos","el arcén","toda la calzada"],0,"Puede estar delimitado o no por marcas viales."]
+]);
+
+</script><script>
+T(5,[
+["¿Cuál es la velocidad máxima de un turismo en una autovía?",["100 km/h","120 km/h","130 km/h"],1,"En autopistas y autovías el límite genérico para turismos y motos es 120 km/h."],
+["¿Cuál es la velocidad máxima genérica de un turismo en una carretera convencional?",["90 km/h","100 km/h","80 km/h"],0,"Desde 2019 el límite genérico en carretera convencional es 90 km/h."],
+["En una vía urbana con un único carril por sentido, ¿cuál es la velocidad máxima?",["50 km/h","30 km/h","40 km/h"],1,"Calles con un carril por sentido: 30 km/h. Con dos o más carriles por sentido: 50 km/h."],
+["En una calle de plataforma única (calzada y acera al mismo nivel), ¿cuál es la velocidad máxima?",["20 km/h","30 km/h","10 km/h"],0,"Plataforma única: 20 km/h."],
+["En una vía urbana con dos o más carriles por sentido, la velocidad máxima genérica es…",["50 km/h","60 km/h","30 km/h"],0,"50 km/h, salvo que una señal diga otra cosa."],
+["Al adelantar en una carretera convencional, ¿puede superar el límite en 20 km/h?",["Sí, si es un turismo","No, nunca","Solo al adelantar camiones"],1,"Ese margen de 20 km/h se eliminó en 2019. Hay que adelantar sin pasar del límite."],
+["¿Cuál es la velocidad mínima en autopistas y autovías?",["60 km/h","40 km/h","80 km/h"],0,"60 km/h, salvo que las condiciones de la vía o del tráfico lo impidan."],
+["Si duplica la velocidad, la distancia de frenado…",["se duplica","se multiplica aproximadamente por cuatro","no cambia"],1,"La distancia de frenado crece con el cuadrado de la velocidad: el doble de velocidad supone unas cuatro veces más metros."],
+["¿Qué indica esta señal?",["Velocidad máxima de 50 km/h","Velocidad mínima de 50 km/h","Velocidad recomendada de 50 km/h"],0,"Círculo con borde rojo: prohibición. Aquí, no superar 50 km/h.","max:50"],
+["¿Qué indica esta señal?",["Velocidad mínima obligatoria de 60 km/h","Velocidad máxima de 60 km/h","Velocidad recomendada"],0,"Círculo azul: obligación. Hay que circular al menos a 60 km/h si las condiciones lo permiten.","min:60"],
+["¿Qué indica esta señal?",["Velocidad recomendada de 60 km/h","Velocidad máxima de 60 km/h","Velocidad mínima de 60 km/h"],0,"Cuadrado azul con número: velocidad aconsejable, no obligatoria.","rec:60"],
+["¿Qué indica esta señal?",["Fin de la limitación de velocidad de 80 km/h","Velocidad máxima de 80 km/h","Prohibido circular a 80 km/h"],0,"Blanca con números grises y franjas: termina esa limitación.","finmax:80"],
+["¿Cuál es la velocidad máxima de un ciclomotor?",["45 km/h","50 km/h","60 km/h"],0,"45 km/h."],
+["Superar el límite de velocidad en más de 60 km/h en vía urbana o en más de 80 km/h en vía interurbana es…",["una infracción grave","un delito","una infracción leve"],1,"Ese exceso está tipificado como delito en el Código Penal."],
+["Si va a reducir la velocidad de forma notable, debe…",["avisar con las luces de freno o con el brazo","no avisar","encender las luces de emergencia siempre"],0,"Avise a los de detrás, sobre todo si la reducción es brusca."],
+["Ir a 80 km/h con niebla espesa en una carretera limitada a 90 km/h…",["siempre es correcto","puede ser una velocidad inadecuada","es obligatorio"],1,"Además de respetar el límite, la velocidad debe adaptarse a las condiciones de la vía, el tiempo y el tráfico."],
+["¿Cuándo debe moderar especialmente la velocidad?",["Al acercarse a pasos de peatones, intersecciones o zonas con niños","Solo en autovía","Nunca, basta con no pasar del límite"],0,"También con mal tiempo, poca visibilidad o cuando hay ciclistas o peatones en la vía."],
+["En condiciones normales, ¿qué separación mínima de tiempo se recomienda con el vehículo de delante?",["Unos 2 segundos","Medio segundo","Diez segundos"],0,"Al menos unos 2 segundos, y más con lluvia, niebla o de noche."],
+["Al circular por una calle con un carril por sentido y una señal de 50 km/h, ¿a qué velocidad puede ir?",["30 km/h, porque es calle de un carril","Hasta 50 km/h, porque la señal prevalece sobre el límite genérico","20 km/h"],1,"Las señales prevalecen sobre los límites genéricos."]
+]);
+
+</script><script>
+T(6,[
+["En una intersección sin señalizar, ¿quién tiene prioridad?",["Los que vienen por la derecha","Los que vienen por la izquierda","Los que van por la vía más ancha"],0,"Sin señales, prioridad para los que se acercan por la derecha."],
+["En una glorieta, ¿quién tiene prioridad?",["Los que van a entrar","Los que ya circulan por ella","Los que vienen por la derecha"],1,"Salvo señal en contra, tienen prioridad los que ya están dentro de la glorieta."],
+["Para salir de una glorieta debe…",["situarse con antelación en el carril derecho","salir desde cualquier carril","salir desde el carril izquierdo"],0,"Colóquese a tiempo en el carril exterior y salga desde él."],
+["En un tramo estrecho sin señalizar y sin pendiente, ¿quién pasa primero?",["El que haya entrado primero","El que viene por la derecha","El vehículo más grande"],0,"Pasa primero el que ya haya entrado en el estrechamiento."],
+["En un estrechamiento sin señalizar con fuerte pendiente, ¿quién tiene prioridad?",["El que baja","El que sube","El más grande"],1,"Tiene prioridad el que sube, salvo que el que baja pueda llegar antes a un apartadero."],
+["En un paso de peatones sin semáforo ni agente, ¿quién tiene prioridad?",["El peatón","El vehículo","El que llegue primero"],0,"En los pasos de peatones señalizados, el peatón tiene prioridad."],
+["Se acerca por detrás un vehículo de emergencia con luces y sirena. Usted debe…",["mantener la velocidad para no estorbar","facilitarle el paso apartándose a la derecha o deteniéndose si es necesario","frenar en seco en su carril"],1,"Hay que facilitar el paso: apartarse a la derecha y, si hace falta, detenerse."],
+["Ante una señal de STOP, debe…",["reducir y pasar si no viene nadie","detenerse siempre antes de la línea de detención","detenerse solo si viene alguien"],1,"STOP obliga a detenerse siempre, aunque no venga nadie, y después ceder el paso.","stop"],
+["¿Qué obliga esta señal?",["A ceder el paso a los vehículos de la vía a la que se acerca","A detenerse siempre","A circular a menos de 30 km/h"],0,"Ceda el paso: no hace falta parar si no viene nadie, pero debe cederles el paso.","ceda"],
+["¿Qué indica esta señal?",["Que circula por una vía con prioridad","Peligro","Zona de obras"],0,"Calzada con prioridad: en las intersecciones, los de las vías que la cruzan deben cederle el paso.","prioridad"],
+["Si sale de un garaje o de una propiedad a la vía pública…",["tiene prioridad","debe ceder el paso a los que circulan por la vía","pasa el que venga por la derecha"],1,"Quien sale de un garaje, inmueble o zona de estacionamiento siempre cede el paso."],
+["Si se incorpora a una vía pavimentada desde un camino de tierra…",["debe ceder el paso","tiene prioridad","tiene prioridad si viene por la derecha"],0,"El que viene de una vía sin pavimentar cede el paso a los de la pavimentada."],
+["El semáforo está en verde, pero el cruce está atascado y quedaría parado dentro. ¿Qué hace?",["Entra igualmente","No entra en el cruce","Entra y pita"],1,"No se puede entrar en una intersección si se va a quedar detenido obstaculizando el paso."],
+["¿Qué permite un semáforo con una flecha verde encendida?",["Pasar solo en la dirección de la flecha, cediendo el paso a peatones si los hay","Pasar en cualquier dirección","Nada, es informativo"],0,"La flecha verde autoriza a seguir en esa dirección, con precaución.","semflecha"],
+["Un semáforo con luz roja intermitente (o dos rojas alternativas), por ejemplo en un paso a nivel, indica…",["que está prohibido pasar","que debe extremar la precaución","que puede pasar despacio"],0,"Prohíbe el paso: es como una luz roja fija."],
+["Un agente levanta el brazo verticalmente. ¿Qué indica?",["Que todos los que se acercan deben detenerse, salvo los que no puedan hacerlo con seguridad","Que pasen todos","Que solo paren los de la derecha"],0,"Brazo en vertical: atención, alto para todos los que se aproximan (los que ya están dentro del cruce, que salgan)."],
+["Un agente con los brazos extendidos horizontalmente obliga a detenerse a…",["los que se acercan por las direcciones que cortan la de sus brazos","todos","nadie"],0,"Deben parar quienes vienen de frente o por detrás del agente; pueden pasar los que circulan en la dirección de sus brazos."],
+["En una intersección sin señalizar, un tranvía…",["tiene prioridad","debe ceder el paso a los de su derecha","debe parar siempre"],0,"Los vehículos que circulan sobre raíles tienen prioridad."],
+["En vía interurbana sin carril especial para girar, ¿cómo gira a la izquierda un ciclomotor de dos ruedas?",["Desde el centro de la calzada","Situándose a la derecha y, si es posible, fuera de la calzada, para iniciar desde ahí el giro","No puede girar a la izquierda"],1,"Ciclos y ciclomotores se apartan a la derecha, fuera de la calzada si pueden, y cruzan desde ahí."],
+["Un grupo de ciclistas cruza una glorieta; el primero ya ha entrado. ¿Qué hace usted?",["Pasa entre ellos","Espera a que pase todo el grupo","Pita para que se separen"],1,"Un grupo de ciclistas cuenta como una unidad: si el primero ha iniciado el cruce, el resto también tiene prioridad."],
+["Gira a la izquierda en una intersección sin señalizar y viene un coche de frente que sigue recto. ¿Quién pasa?",["Usted","El que sigue recto","El que llegó antes"],1,"Al girar a la izquierda debe ceder el paso a los que vienen en sentido contrario."]
+]);
+
+</script><script>
+T(7,[
+["¿Cuál es el recorrido máximo permitido marcha atrás?",["15 metros","25 metros","50 metros"],0,"No más de 15 m y sin invadir un cruce."],
+["¿Qué distancia mínima debe guardar un turismo con el de delante dentro de un túnel?",["50 m o 2 segundos","100 m o 4 segundos","150 m o 6 segundos"],1,"En túneles, los vehículos ligeros deben guardar 100 m o 4 segundos. Los pesados, 150 m o 6 segundos."],
+["Al adelantar a un ciclista, ¿qué separación lateral mínima debe dejar?",["1 metro","1,5 metros","2 metros"],1,"Mínimo 1,5 m. En vías con más de un carril por sentido hay que cambiarse por completo al carril de la izquierda."],
+["¿En cuál de estos lugares está prohibido adelantar?",["En rectas largas con buena visibilidad","En curvas y cambios de rasante de visibilidad reducida","En autovías"],1,"Prohibido adelantar en curvas y cambios de rasante con visibilidad reducida, entre otros lugares."],
+["¿Cuándo se permite adelantar por la derecha fuera de poblado?",["Nunca","Cuando el vehículo de delante ha indicado que va a girar a la izquierda y se ha ceñido a ese lado","Cuando el vehículo de delante va despacio"],1,"Por regla general se adelanta por la izquierda. Una excepción es cuando el de delante indica giro a la izquierda y se ha pegado a ese lado."],
+["En poblado, con varios carriles en el mismo sentido delimitados por marcas, ¿se puede adelantar por la derecha?",["Sí","No","Solo a camiones"],0,"Sí, en poblado con carriles delimitados en el mismo sentido."],
+["¿Se puede adelantar en un paso de peatones señalizado?",["Sí, si no hay peatones","No","Solo a bicicletas"],1,"Prohibido adelantar en los pasos de peatones señalizados."],
+["Cuando le están adelantando, usted debe…",["ceñirse a la derecha y no aumentar la velocidad","acelerar para que termine antes","frenar en seco"],0,"Facilite el adelantamiento: pegado a la derecha y sin acelerar."],
+["¿Qué indica esta señal?",["Prohibido adelantar","Prohibido circular a turismos","Fin de prohibición de adelantar"],0,"Prohíbe adelantar a vehículos de motor (salvo motos de dos ruedas, ciclos y similares).","noadel"],
+["¿Dónde está prohibido cambiar de sentido?",["En túneles, pasos a nivel y curvas o cambios de rasante sin visibilidad","En rectas con buena visibilidad","En calles de doble sentido"],0,"Tampoco en autopistas y autovías, salvo por los lugares habilitados."],
+["Una inmovilización de no más de 2 minutos, sin que el conductor abandone el vehículo, es…",["una parada","un estacionamiento","una detención"],0,"Parada: hasta 2 minutos y sin que el conductor se vaya."],
+["Quedarse quieto en un semáforo en rojo o en un atasco es…",["una detención","una parada","un estacionamiento"],0,"Detención: inmovilización por necesidades de la circulación."],
+["¿Qué prohíbe esta señal?",["El estacionamiento","La parada y el estacionamiento","La circulación"],0,"Una sola franja roja: prohibido estacionar (sí se puede parar).","noestac"],
+["¿Qué prohíbe esta señal?",["La parada y el estacionamiento","Solo el estacionamiento","El paso de vehículos"],0,"Aspa roja: prohibido parar y estacionar.","noparar"],
+["¿Se puede estacionar en doble fila?",["Sí, con las luces de emergencia","No","Sí, menos de 5 minutos"],1,"Prohibido estacionar en doble fila. Encender las luces de emergencia no lo hace legal."],
+["En vías interurbanas, ¿dónde debe estacionar?",["Fuera de la calzada y, si es posible, también fuera del arcén","En el carril derecho","En el arcén izquierdo"],0,"Siempre que se pueda, fuera de la calzada y del arcén."],
+["Al estacionar en una pendiente, debe…",["dejar puesto el freno de mano y una marcha engranada, con las ruedas giradas si conviene","dejar el coche en punto muerto","dejar el motor en marcha"],0,"Freno de estacionamiento, marcha engranada y, si hace falta, ruedas giradas hacia el bordillo o calzos."],
+["Antes de abrir la puerta de su vehículo estacionado, debe…",["asegurarse de que no se acerca ningún vehículo, ciclista o peatón","abrirla rápido","pitar"],0,"Mire bien antes de abrir: es una causa frecuente de accidentes con ciclistas."],
+["En poblado, un autobús de servicio regular quiere salir de su parada. Usted…",["tiene prioridad","debe facilitarle la incorporación","debe pitar"],1,"En poblado hay que facilitar la incorporación de los autobuses que salen de sus paradas."],
+["Antes de cambiar de carril, debe…",["comprobar los retrovisores y el ángulo muerto y señalizar con antelación","solo poner el intermitente","solo mirar por el retrovisor interior"],0,"Observar, señalizar con tiempo y después cambiar de carril."]
+]);
+
+</script><script>
+T(8,[
+["¿Cuándo debe usar la luz antiniebla trasera?",["Siempre que llueva","Solo en condiciones especialmente desfavorables, como niebla espesa o lluvia muy intensa","Por la noche en vías sin iluminar"],1,"La antiniebla trasera deslumbra al de detrás: solo con niebla espesa, lluvia o nieve muy intensas, humo o polvo."],
+["Al circular por un túnel, ¿qué alumbrado debe llevar?",["Solo luz de posición","Luz de cruce, aunque esté iluminado","Ninguna si el túnel está iluminado"],1,"En túneles la luz de cruce es obligatoria aunque estén iluminados."],
+["¿Se puede usar la luz antiniebla delantera en tramos estrechos con muchas curvas?",["Sí","No","Solo de día"],0,"Además de con niebla, lluvia o nieve intensa, se permite en vías estrechas con muchas curvas señalizadas."],
+["¿Se puede circular con la luz de carretera (largas) en poblado?",["Sí, siempre","No si la vía está suficientemente iluminada","Solo en avenidas"],1,"En poblado con buena iluminación, nunca largas."],
+["De noche, se cruza con otro vehículo. Debe…",["mantener las largas","cambiar a luz de cruce para no deslumbrarle","apagar las luces"],1,"Cambie a cortas con tiempo para no deslumbrar."],
+["Si le deslumbra un vehículo que viene de frente, debe…",["mirar hacia el borde derecho de la calzada y reducir la velocidad","darle ráfagas largas","mirar fijamente a sus luces"],0,"Mire a la derecha, reduzca la velocidad y, si hace falta, pare."],
+["¿Deben las motos llevar encendida la luz de cruce de día?",["Sí, siempre","No","Solo en autovía"],0,"Las motocicletas circulan siempre con luz de cruce, también de día."],
+["Si su vehículo queda inmovilizado en la calzada, debe encender…",["las luces de emergencia","la antiniebla trasera","las largas"],0,"Luces de emergencia, y señalizar con la V-16."],
+["De noche, fuera de poblado, para avisar de que va a adelantar puede usar…",["el claxon de forma prolongada","ráfagas de luz","la antiniebla"],1,"De noche se usan avisos luminosos (ráfagas) en lugar del claxon."],
+["Las luces de gálibo son obligatorias en vehículos…",["de más de 2,10 m de anchura","todos los turismos","las motos"],0,"Señalan la anchura de los vehículos de más de 2,10 m."],
+["Su coche está estacionado de noche en una vía insuficientemente iluminada. Debe llevar encendida…",["la luz de posición o de estacionamiento","la luz de carretera","ninguna"],0,"Para que se vea, debe dejar encendida la de posición (o de estacionamiento)."],
+["¿Es obligatoria la luz de cruce de día para un turismo en una carretera normal?",["Sí, siempre","No, salvo en túneles, carriles reversibles o con poca visibilidad","Solo en invierno"],1,"De día solo es obligatoria en esos casos (y cuando haya poca visibilidad)."],
+["¿Qué alumbrado debe llevar con niebla espesa?",["Cruce y antiniebla","Solo posición","Solo largas"],0,"Con niebla las largas deslumbran por el reflejo: cruce y antiniebla."],
+["La luz de marcha atrás se enciende…",["al engranar la marcha atrás","al frenar","de forma manual"],0,"Se enciende sola al meter la marcha atrás, para avisar a los demás."]
+]);
+
+</script><script>
+T(9,[
+["Desde el 1 de enero de 2026, ¿cómo se señaliza un vehículo inmovilizado en la calzada?",["Con los dos triángulos","Con la luz V-16 conectada","Con los triángulos o la V-16, da igual"],1,"La V-16 conectada (que envía la ubicación a la DGT) sustituye a los triángulos. Se coloca en el techo sin bajar del coche."],
+["¿Qué prevalece sobre todas las demás señales?",["Los semáforos","Las señales de los agentes","Las señales verticales"],1,"Orden: agentes, señalización circunstancial y balizamiento, semáforos, señales verticales y marcas viales."],
+["Un semáforo está en rojo, pero un agente le indica que pase. ¿Qué hace?",["Espera a que se ponga verde","Pasa, obedeciendo al agente","Pasa solo si no viene nadie"],1,"Las órdenes de los agentes prevalecen sobre los semáforos."],
+["Un semáforo en amarillo fijo significa que…",["debe acelerar para pasar","debe detenerse, salvo que no pueda hacerlo en condiciones de seguridad","puede continuar con precaución"],1,"El amarillo fijo obliga a parar, salvo que al encenderse esté tan cerca que no pueda detenerse con seguridad."],
+["Un semáforo en amarillo intermitente indica…",["que debe detenerse siempre","que debe extremar la precaución y ceder el paso si procede","lo mismo que el verde"],1,"Intermitente amarillo: precaución extrema, y ceder el paso si corresponde.","semambar"],
+["Una señal circular con borde rojo es una señal de…",["peligro","prohibición o restricción","obligación"],1,"Circular con borde rojo: prohibición. Triangular con borde rojo: peligro. Circular azul: obligación.","max:40"],
+["Una señal circular con fondo azul indica…",["obligación","información","prohibición"],0,"Las circulares azules son de obligación (dirección obligatoria, velocidad mínima…).","recto"],
+["Una señal triangular con borde rojo advierte de…",["una prohibición","un peligro","un servicio"],1,"Triangular con borde rojo: advertencia de peligro.","pcurva"],
+["¿Qué indica esta señal?",["Entrada prohibida a todo vehículo","Circulación prohibida en ambos sentidos","Fin de vía"],0,"Disco rojo con franja blanca: dirección prohibida. No se puede entrar por ahí.","entrada"],
+["¿Qué indica esta señal?",["Circulación prohibida a todos los vehículos en ambos sentidos","Fin de prohibiciones","Velocidad libre"],0,"Círculo blanco con borde rojo y sin símbolo: prohibido circular a cualquier vehículo, en ambos sentidos.","circulacion"],
+["¿Qué indica esta señal?",["Fin de todas las prohibiciones señalizadas anteriormente","Prohibido circular","Fin de autopista"],0,"Termina toda prohibición que hubiera señalizada antes para vehículos en movimiento.","finprohib"],
+["¿Qué indica esta señal?",["Sentido obligatorio hacia la derecha","Prohibido girar a la derecha","Curva peligrosa a la derecha"],0,"Disco azul con flecha: sentido obligatorio.","der"],
+["¿Qué indica esta señal?",["Peligro: curva hacia la derecha","Obligatorio girar a la derecha","Fin de autovía"],0,"Triángulo de peligro con curva: curva peligrosa hacia la derecha.","pcurva"],
+["¿Qué indica esta señal?",["Intersección con una vía cuyos usuarios deben cederle el paso a usted","Cruce con prioridad a la derecha","Hospital"],0,"Trazo grueso vertical y fino horizontal: usted tiene prioridad en el próximo cruce.","pcruce"],
+["¿Qué indica esta señal?",["Peligro: paso de peatones o zona con peatones","Zona peatonal obligatoria","Prohibido el paso de peatones"],0,"Triángulo de peligro: atención a peatones que pueden cruzar.","ppeatones"],
+["¿Qué indica esta señal?",["Ubicación de un paso de peatones","Peligro por peatones","Calle peatonal"],0,"Cuadrada azul: indica dónde está el paso de peatones.","pasopeatones"],
+["¿Qué indica esta señal?",["Peligro: semáforos más adelante","Obligación de detenerse","Paso a nivel"],0,"Avisa de que hay un semáforo próximo.","psemaforo"],
+["¿Qué indica esta señal?",["Peligro: ciclistas","Carril bici obligatorio","Prohibido a bicicletas"],0,"Atención: posible presencia de ciclistas en la vía.","pciclistas"],
+["¿Qué indica esta señal?",["Vía reservada a ciclos (camino obligatorio para ellos)","Peligro: ciclistas","Prohibido a bicicletas"],0,"Disco azul con bici: vía o carril de uso obligatorio para ciclos.","bici"],
+["En un panel sobre el carril aparece una X roja. ¿Qué significa?",["El carril está cerrado","El carril está abierto","Prohibido adelantar"],0,"X roja: no se puede circular por ese carril. Flecha verde: carril abierto.","panelx"],
+["¿Qué indica esta flecha verde sobre su carril?",["Que el carril está abierto a la circulación","Que debe cambiar de carril","Que el carril se cierra"],0,"Flecha verde: puede circular por ese carril.","panelflecha"],
+["Una línea longitudinal continua…",["se puede pisar para adelantar","no se puede pisar ni rebasar","solo se respeta en poblado"],1,"Por regla general la línea continua no se puede pisar ni cruzar.","continua"],
+["Una línea longitudinal discontinua…",["se puede rebasar para adelantar si es seguro","no se puede pisar","indica carril bus"],0,"La discontinua se puede cruzar para adelantar o cambiar de carril si la maniobra es segura.","discontinua"],
+["Una línea discontinua doble delimita…",["un carril reversible","un carril bici","una zona de prohibido adelantar"],0,"La línea discontinua doble marca carriles reversibles, cuyo sentido puede cambiar (normalmente con semáforos de carril).","doble"],
+["Con una línea continua junto a una discontinua, ¿quién puede cruzarla?",["Solo los que tienen la discontinua en su lado","Solo los que tienen la continua en su lado","Nadie"],0,"Cada conductor respeta la línea que tiene más cerca.","mixta"],
+["¿Qué indica una zona de líneas oblicuas (cebreado) en la calzada?",["Que no se puede entrar en ella","Que es zona de aparcamiento","Que es zona para adelantar"],0,"Al cebreado no se debe entrar con el vehículo.","cebreado"],
+["Una línea transversal continua en la calzada indica…",["dónde debe detenerse (por un STOP o semáforo)","un paso de peatones","dónde ceder el paso sin parar"],0,"Línea de detención: hay que parar antes de ella.","transcont"],
+["Una línea transversal discontinua en la calzada indica…",["dónde ceder el paso","dónde detenerse siempre","un paso de ciclistas"],0,"Marca el lugar del ceda el paso.","transdisc"],
+["Un bordillo pintado con una línea amarilla continua indica…",["prohibido parar y estacionar","prohibido estacionar, pero se puede parar","zona de carga y descarga"],0,"Línea amarilla continua: prohibida la parada y el estacionamiento. Si es discontinua, solo se prohíbe estacionar.","amarilla"],
+["Si hay marcas viales amarillas (obras) y blancas que se contradicen, ¿cuáles valen?",["Las amarillas","Las blancas","Ninguna"],0,"Las amarillas son provisionales y prevalecen sobre las blancas."],
+["Las señales con fondo amarillo indican…",["obras o situaciones provisionales","autopista","peligro permanente"],0,"Las señales de obras tienen fondo amarillo y prevalecen sobre las permanentes."],
+["Una flecha pintada en su carril indica…",["la dirección o direcciones que debe seguir desde ese carril","que puede adelantar","que es un carril bus"],0,"Las flechas de selección de carril son obligatorias: si está en ese carril, debe seguir esa dirección."],
+["¿Qué significa esta placa?",["Que el conductor tiene el permiso desde hace menos de un año","Que es un vehículo de autoescuela","Que es un vehículo lento"],0,"La placa L la lleva el conductor novel durante su primer año con el permiso B.","L"]
+]);
+
+</script><script>
+T(10,[
+["¿Es obligatorio llevar en el coche el justificante del seguro?",["Sí","No, pero el vehículo debe estar asegurado","Solo en viajes al extranjero"],1,"Los agentes comprueban el seguro en el registro. Lo obligatorio es tener el vehículo asegurado."],
+["¿Cuánto tiempo es válido el permiso B para un conductor menor de 65 años?",["10 años","5 años","15 años"],0,"10 años. A partir de los 65, se renueva cada 5."],
+["¿Qué documento recoge las características técnicas del vehículo?",["El permiso de circulación","La tarjeta ITV","El seguro"],1,"La tarjeta de inspección técnica recoge sus datos técnicos e inspecciones."],
+["El permiso de circulación…",["autoriza al vehículo a circular e identifica a su titular","acredita que usted sabe conducir","acredita que tiene seguro"],0,"Es el documento del vehículo; el permiso de conducción es el del conductor."],
+["¿Cuándo pasa su primera ITV un turismo particular nuevo?",["Al año","A los 4 años","A los 2 años"],1,"A los 4 años. Después, cada 2 años hasta los 10 años, y a partir de ahí cada año."],
+["El reposacabezas está bien colocado cuando…",["queda a la altura del cuello","su parte superior está a la altura de la parte superior de la cabeza","está lo más bajo posible"],1,"Así protege del latigazo cervical en un choque por detrás."],
+["La banda inferior del cinturón debe ir…",["sobre las caderas, no sobre el abdomen","sobre el abdomen","por debajo de las rodillas"],0,"Ajustada sobre la pelvis. La diagonal, sobre la clavícula y no sobre el cuello."],
+["¿Cuándo debe ajustar los retrovisores?",["Antes de iniciar la marcha","Mientras conduce","Solo en el examen"],0,"Ajuste asiento, retrovisores y cinturón antes de arrancar."],
+["Un testigo en rojo en el cuadro de mandos suele indicar…",["un fallo grave: hay que detenerse cuanto antes","solo información","que lleva la luz de cruce"],0,"Rojo: avería o peligro (aceite, frenos, temperatura…). Naranja: aviso. Verde/azul: información."],
+["El testigo azul en el cuadro de mandos indica que lleva encendida…",["la luz de carretera (largas)","la luz de cruce","la antiniebla trasera"],0,"Azul: luz de carretera."],
+["En un coche con cambio manual, el pedal de la izquierda es…",["el embrague","el freno","el acelerador"],0,"De izquierda a derecha: embrague, freno, acelerador."],
+["Para conducir, el asiento está bien regulado cuando…",["los brazos y las piernas quedan ligeramente flexionados","los brazos van totalmente estirados","el volante toca el pecho"],0,"Con la espalda apoyada, debe llegar al volante y a los pedales sin estirarse del todo."],
+["Para conducir un turismo en España, el conductor debe tener…",["el permiso de conducción en vigor","solo el DNI","solo el seguro"],0,"Permiso válido para esa clase de vehículo y en vigor."],
+["Si su vehículo no ha pasado la ITV estando obligado…",["puede circular igualmente","comete una infracción","solo pasa algo si tiene un accidente"],1,"Circular con la ITV caducada es sancionable."]
+]);
+
+</script><script>
+T(11,[
+["Ante un accidente, ¿qué significa la conducta PAS?",["Proteger, Avisar, Socorrer","Parar, Avisar, Salir","Proteger, Analizar, Salir"],0,"Proteger la zona, avisar al 112 y socorrer a los heridos."],
+["¿Qué número de teléfono es el de emergencias?",["112","091 solo","012"],0,"El 112 funciona en toda la UE y coordina todos los servicios de emergencia."],
+["¿Cuándo debe ponerse el chaleco reflectante?",["Antes de salir del vehículo en calzada o arcén de una vía interurbana","Solo de noche","Solo si se lo pide un agente"],0,"Póngaselo antes de bajar para ser visible."],
+["¿Se debe mover a un herido de un accidente?",["Sí, siempre","No, salvo peligro inminente como un incendio","Sí, para sentarlo"],1,"Moverlo puede agravar lesiones de columna. Solo si hay peligro grave."],
+["A un motorista herido, ¿se le debe quitar el casco?",["Sí, para que respire","No, salvo que sea imprescindible y sepa hacerlo","Sí, siempre"],1,"Quitar el casco puede agravar una lesión de cuello."],
+["Ante una hemorragia, lo primero es…",["comprimir directamente la herida","dar agua al herido","levantarlo"],0,"Presión directa sobre la herida con un paño limpio."],
+["Ante una quemadura, debe…",["enfriarla con agua y no quitar la ropa pegada a la piel","poner pomada y arrancar la ropa","pinchar las ampollas"],0,"Agua fresca abundante; la ropa adherida no se retira."],
+["A una persona inconsciente que respira, se la coloca…",["en posición lateral de seguridad","boca arriba con las piernas en alto","sentada"],0,"La posición lateral de seguridad evita que se ahogue con su lengua o vómito."],
+["¿Se debe dar de beber a un herido?",["Sí, agua","No","Sí, algo con azúcar"],1,"No dé nada de comer ni beber: puede necesitar cirugía o atragantarse."],
+["En una reanimación cardiopulmonar, las compresiones torácicas se hacen a un ritmo de…",["100–120 por minuto","30 por minuto","200 por minuto"],0,"En el centro del pecho, fuerte y rápido: 100–120 por minuto."],
+["Si se ve implicado en un accidente, ¿debe detenerse?",["Sí, es obligatorio","Solo si hay heridos graves","No, si no es culpa suya"],0,"Es obligatorio parar, auxiliar y colaborar. Abandonar a las víctimas es delito."],
+["Al llegar a un accidente, una de las primeras cosas que debe hacer es…",["estacionar en lugar seguro y señalizar","mover los vehículos accidentados","sacar fotos"],0,"Primero protegerse y proteger: parar en lugar seguro, luces de emergencia, V-16 y chaleco."],
+["En un accidente, para evitar un incendio conviene…",["cortar el contacto de los vehículos accidentados","fumar lejos","echar agua al motor"],0,"Quitar el contacto reduce el riesgo de incendio."],
+["Si al llegar a un accidente ya hay suficiente ayuda…",["no se detenga y no obstaculice","pare siempre a mirar","toque el claxon"],0,"Pararse a mirar sin necesidad provoca nuevos accidentes y atascos."],
+["Para dejar constancia de un accidente leve entre dos vehículos, se suele usar…",["la declaración amistosa de accidente","el permiso de circulación","una denuncia en comisaría siempre"],0,"El parte amistoso facilita la gestión con las aseguradoras."]
+]);
+
+</script><script>
+T(12,[
+["¿Cuál es la profundidad mínima del dibujo de los neumáticos?",["1 mm","1,6 mm","3 mm"],1,"1,6 mm en las ranuras principales."],
+["La presión de los neumáticos se comprueba…",["en frío","después de un viaje largo","con el coche cargado al máximo siempre"],0,"En caliente la presión sube y la medida sale falseada."],
+["Si los neumáticos llevan poca presión…",["se desgastan más por los bordes y aumenta el consumo","se desgastan por el centro","mejora la adherencia"],0,"Baja presión: desgaste en los hombros, más consumo y peor estabilidad."],
+["Si los neumáticos llevan demasiada presión…",["se desgastan más por el centro","se desgastan por los bordes","no pasa nada"],0,"Exceso de presión: desgaste central y menos agarre."],
+["El nivel de aceite del motor se comprueba…",["con el vehículo en llano y el motor parado (mejor en frío)","con el motor en marcha","en cualquier pendiente"],0,"Así el aceite baja al cárter y la varilla marca bien."],
+["Si el nivel del líquido de frenos baja, puede ser por…",["una fuga o el desgaste de las pastillas","el frío","usar mucho el aire acondicionado"],0,"Hay que revisarlo: los frenos pueden fallar."],
+["¿Se puede abrir el tapón del radiador con el motor caliente?",["Sí","No, puede provocar quemaduras","Solo en verano"],1,"El líquido está a presión y muy caliente."],
+["Los amortiguadores en mal estado…",["aumentan la distancia de frenado y empeoran la estabilidad","solo hacen ruido","mejoran la adherencia"],0,"Las ruedas pierden contacto con el suelo."],
+["En un vehículo con ABS, si tiene que frenar de emergencia…",["pise el freno a fondo y manténgalo, pudiendo girar el volante","bombee el freno","frene suave"],0,"El ABS evita que las ruedas se bloqueen y permite seguir controlando la dirección."],
+["El control de estabilidad (ESP)…",["ayuda a corregir derrapes","sustituye al ABS","enciende las luces solo"],0,"Actúa frenando ruedas concretas para mantener la trayectoria."],
+["El catalizador sirve para…",["reducir las emisiones contaminantes","aumentar la potencia","enfriar el motor"],0,"Transforma gases contaminantes del escape en otros menos dañinos."],
+["Las cadenas para nieve se colocan en…",["las ruedas motrices","siempre en las traseras","siempre en las delanteras"],0,"Van en las ruedas que transmiten la fuerza del motor."],
+["Si se rompe la correa de distribución…",["el motor puede sufrir una avería grave","no pasa nada","solo se apaga la radio"],0,"Hay que cambiarla cuando indique el fabricante."],
+["Un neumático con un bulto en el flanco…",["debe sustituirse","puede usarse con normalidad","solo hay que inflarlo más"],0,"Indica daños internos y riesgo de reventón."],
+["Una correcta alineación de la dirección evita…",["el desgaste irregular de los neumáticos y que el coche se vaya hacia un lado","el consumo de aceite","fallos de luces"],0,"Revísela si el coche tira hacia un lado o los neumáticos se gastan raro."]
+]);
+
+</script><script>
+T(13,[
+["Si nota que el coche hace aquaplaning, debe…",["frenar fuerte","soltar el acelerador y sujetar el volante sin frenar bruscamente","acelerar para salir"],1,"Suelte el acelerador, sujete firme la dirección y no frene de golpe hasta que las ruedas vuelvan a agarrar."],
+["¿Cada cuánto se recomienda descansar en un viaje largo?",["Cada 2 horas o 200 km","Cada 4 horas","Cada 500 km"],0,"La recomendación es parar unos 20 minutos cada 2 horas o 200 km."],
+["En conducción eficiente, con un motor de gasolina se recomienda cambiar de marcha hacia…",["2.000–2.500 rpm","4.000–5.000 rpm","1.000 rpm"],0,"Gasolina: 2.000–2.500 rpm. Diésel: 1.500–2.000 rpm."],
+["En una bajada larga y pronunciada, conviene…",["usar una marcha corta para aprovechar el freno motor","ir en punto muerto","frenar todo el rato"],0,"El freno motor evita que los frenos se calienten y pierdan eficacia."],
+["Para arrancar sobre nieve, es mejor…",["primera con mucho acelerador","segunda marcha y mucha suavidad","marcha atrás"],1,"Una marcha más larga y suavidad evitan que patinen las ruedas."],
+["¿Dónde es más probable encontrar placas de hielo?",["En zonas de sombra, puentes y viaductos","En rectas soleadas","En túneles iluminados"],0,"Ahí la temperatura del asfalto baja más."],
+["Con fuerte viento lateral, debe…",["sujetar con firmeza el volante y reducir la velocidad","acelerar","ir por el carril izquierdo"],0,"Cuidado al salir de túneles o adelantar camiones: el empujón es repentino."],
+["Si la parte trasera del coche derrapa, debe girar el volante…",["hacia el lado al que se va la parte trasera","hacia el lado contrario","no tocarlo"],0,"Contravolante suave hacia donde se desplaza la parte de atrás, sin frenar bruscamente."],
+["Si revienta un neumático, debe…",["sujetar con fuerza el volante y no frenar bruscamente","frenar a fondo","girar rápido hacia el arcén"],0,"Mantenga la trayectoria y reduzca la velocidad poco a poco."],
+["Al empezar a llover después de mucho tiempo seco, la calzada…",["está muy resbaladiza por el polvo y el aceite acumulados","agarra más","no cambia"],0,"Las primeras lluvias son las más peligrosas."],
+["¿Cuándo debe frenar ante una curva?",["Antes de entrar en ella","En mitad de la curva","Al salir"],0,"Entre en la curva ya a la velocidad adecuada."],
+["En conducción eficiente, en paradas de más de un minuto conviene…",["apagar el motor","dejar el motor en marcha","acelerar en punto muerto"],0,"Más de unos 60 segundos parado: compensa apagar."],
+["La conducción preventiva consiste en…",["anticiparse a los errores propios y ajenos","ir siempre despacio","confiar en que los demás cumplan"],0,"Observar, prever y dejar margen ante lo que pueda hacer cualquiera."],
+["Con niebla, debe…",["reducir la velocidad, aumentar la distancia y usar cruce y antiniebla","poner las largas","seguir pegado al de delante"],0,"Las largas rebotan en la niebla y ciegan aún más."],
+["De noche, para no conducir «a ciegas», debe…",["circular a una velocidad que le permita detenerse dentro de la zona iluminada por sus luces","ir más rápido para llegar antes","llevar luz interior encendida"],0,"Si no puede parar en lo que ve, va demasiado rápido."],
+["En conducción eficiente, al reducir la velocidad conviene…",["levantar el pie del acelerador con la marcha metida","poner punto muerto","frenar de golpe"],0,"Con la marcha engranada y sin acelerar, el consumo es casi cero."]
+]);
+
+</script><script>
+// Preguntas clave enviadas por Xavi (vídeo del 11-12-2026), reescritas con otras palabras.
+T(0,[
+["¿Cuántas plazas puede tener como máximo un vehículo de movilidad personal (patinete eléctrico)?",["Una","Dos","Depende del modelo"],0,"Los VMP son siempre de una sola plaza."]
+],'x');
+T(1,[
+["Además del alcohol, ¿qué sustancias está prohibido tener en el organismo al conducir?",["Bebidas energéticas","Estupefacientes, psicotrópicos y estimulantes","Ninguna más"],1,"Drogas y sustancias psicoactivas están prohibidas al volante (salvo medicamentos prescritos que no afecten)."],
+["Una persona lleva a pie su bicicleta y por la acera molesta a los demás peatones. ¿Por dónde puede ir?",["Solo por la calzada","Solo por el arcén","Por el arcén o, si no lo hay o no es transitable, por la calzada"],2,"Con precaución, puede ir por el arcén o por la calzada."],
+["Está parado en un semáforo en rojo. ¿Puede hablar por el móvil sujetándolo con la mano?",["Sí, porque está parado","No, está prohibido igualmente","Sí, si la llamada es corta"],1,"Parado en un semáforo o atasco sigue circulando: usar el móvil en la mano cuesta 6 puntos y 200 €."]
+],'x');
+T(2,[
+["Por la noche, la carga de una furgoneta sobresale lateralmente más de 0,40 m del borde de las luces de posición. ¿Hay que señalizarla?",["No","Sí, en cada uno de sus extremos laterales","Solo si también sobresale por delante o por detrás"],1,"De noche, con luz blanca hacia delante y roja hacia atrás en cada extremo lateral."],
+["Si se le cae parte de la carga a la calzada, debe…",["dejar el vehículo atravesado para cortar el tráfico","seguir para avisar a la policía","retirarla de la calzada lo antes posible"],2,"Y mientras tanto, señalizar el peligro."],
+["¿Dónde es mejor llevar la carga en un turismo?",["En el maletero","En la baca","Dentro del habitáculo"],0,"En el maletero, bien sujeta: en la baca empeora la estabilidad y en el habitáculo puede salir despedida."]
+],'x');
+T(3,[
+["Los niños de entre 6 y 10 años son muy vulnerables como peatones porque, si les atropellan, el golpe suele ser…",["en las piernas","en las rodillas","en la cabeza o en partes vitales"],2,"Por su estatura, el impacto les llega a zonas vitales."],
+["Si toma analgésicos narcóticos para un dolor fuerte, lo más aconsejable es…",["conducir con normalidad","conducir solo de noche","no conducir mientras dure el tratamiento"],2,"Producen somnolencia y alteran los reflejos."],
+["La mayoría de atropellos a personas mayores en ciudad ocurren porque…",["cruzan fuera de los pasos de peatones","no obedecen a los agentes","caminan mal por la acera"],0,"Por eso hay que extremar la precaución con ellos, aunque crucen por donde no deben."],
+["¿Qué grupo es el más vulnerable en un accidente de tráfico?",["Los conductores profesionales","Los peatones","Los conductores jóvenes"],1,"No tienen ninguna protección ante un vehículo."],
+["Entre los jóvenes españoles, los accidentes de tráfico…",["son una causa menor de lesiones","son una de las principales causas de lesiones y muertes","solo afectan a los conductores"],1,"Son una de las primeras causas de muerte y lesiones graves en jóvenes."],
+["La mayoría de las distracciones al volante tienen que ver con…",["el estado y el comportamiento del propio conductor","la colocación de los mandos","el entorno de la vía"],0,"Cansancio, emociones, el móvil, hablar con los pasajeros…"],
+["Si toma medicamentos, para reducir el riesgo al conducir debe…",["conocer sus efectos y seguir lo que le diga el médico","no conducir nunca","tomar café"],0,"No todos impiden conducir: hay que informarse y hacer caso al médico."],
+["¿Cuál es el principal factor en las causas de los accidentes?",["El estado de la vía","El estado del vehículo","El factor humano (conductor, peatón u otro usuario)"],2,"La gran mayoría de accidentes tienen como causa principal un error humano."],
+["Los efectos del alcohol empiezan a bajar…",["a las 4 horas","entre 30 y 90 minutos después de la última copa","a las 3 horas"],1,"La concentración máxima se alcanza en ese tiempo; luego empieza a bajar muy despacio."],
+["Circular a velocidad elevada, ¿aumenta la probabilidad de accidente?",["Sí","No","Solo en carreteras convencionales"],0,"Y también la gravedad de las lesiones."]
+],'x');
+T(4,[
+["Al salir de una autovía, debe…",["reducir a 60 km/h en el carril principal","pasar al carril de deceleración lo antes posible y frenar en él","seguir por su carril hasta la salida"],1,"Frenar en la autovía es peligroso para los de detrás: hágalo ya en el carril de deceleración."]
+],'x');
+T(5,[
+["En vía urbana, si no va a adelantar, ¿qué distancia debe guardar con el de delante?",["La que le permita detenerse sin chocar si frena","50 metros","La justa para que una moto le adelante"],0,"En ciudad no hay distancia fija: la necesaria para frenar a tiempo."],
+["Un turismo con un remolque de 750 kg de MMA, ¿a qué velocidad máxima puede ir por autovía?",["100 km/h","120 km/h","90 km/h"],2,"Los automóviles con remolque tienen limitada la velocidad a 90 km/h en autopistas y autovías."],
+["Ir por debajo de la velocidad mínima sin motivo, ¿es peligroso?",["Sí, y además está prohibido","No, ir despacio siempre es más seguro","Solo de noche"],0,"Un vehículo anormalmente lento provoca alcances y adelantamientos arriesgados."],
+["Hay niños junto a la calzada con intención de cruzar. ¿Qué debe hacer?",["Ir a la mitad de la velocidad permitida","Avisar con las largas","Moderar la velocidad y, si hace falta, detenerse"],2,"Los niños son imprevisibles."],
+["Con hielo, la distancia de frenado puede llegar a ser…",["el doble","hasta 10 veces mayor","5 veces menor"],1,"Sobre hielo la adherencia es mínima."]
+],'x');
+T(6,[
+["Ya se ha detenido en un STOP, pero no ve bien la vía transversal. ¿Qué hace?",["Se asoma y, si no viene nadie, sigue sin volver a parar","Avanza hasta tener visibilidad y se detiene de nuevo","Sigue, porque ya se detuvo"],1,"Debe parar donde realmente vea la vía transversal."],
+["Una ambulancia lleva solo las luces especiales, sin sirena. ¿Hay que cederle el paso?",["No, debe llevar las dos señales","Sí","Solo en ciudad"],1,"Puede usar solo la señal luminosa cuando la acústica no sea necesaria; sigue siendo prioritaria."],
+["Un coche quiere salir de un aparcamiento con el intermitente puesto. ¿Debe cederle el paso?",["Sí, porque viene por su derecha","No, aunque conviene facilitarle la incorporación","Sí, siempre"],1,"Quien se incorpora a la circulación cede el paso, pero facilitárselo es buena práctica."]
+],'x');
+T(7,[
+["En una carretera de un carril por sentido, un grupo de ciclistas va por el arcén contrario. ¿Puede adelantar?",["Sí, siempre","No, si al hacerlo los pone en peligro","Sí, dejando 1 metro"],1,"Si invadir el otro carril pone en peligro a los ciclistas, no se puede adelantar."],
+["En una zona de parada de transporte público urbano, ¿puede un turismo parar o estacionar?",["No, en ningún caso","Solo si el conductor no se baja","Puede parar pero no estacionar"],0,"Está reservada al transporte público."],
+["Su vehículo se avería y obstaculiza una autovía. ¿Qué debe hacer?",["Dejarlo en la mediana","Remolcarlo con cualquier vehículo","Sacarlo de la calzada, si es posible, cumpliendo las normas de estacionamiento"],2,"Y señalizarlo con la V-16. Remolcar con un vehículo cualquiera está prohibido."],
+["Al girar a la derecha con el intermitente puesto, ¿hasta cuándo lo mantiene?",["Hasta terminar la maniobra","El menor tiempo posible","Hasta que vea que le han visto"],0,"El intermitente se apaga al terminar la maniobra."],
+["Si no puede colocar el vehículo paralelo al bordillo, ¿puede parar o estacionar en otra posición?",["Sí, si las características de la vía u otras circunstancias lo aconsejan","Solo con señal de batería","No"],0,"La norma general es en paralelo, salvo que la vía aconseje otra cosa."],
+["¿Cómo debe cambiar de carril en una vía con mucho tráfico?",["Por el arcén","Avisando con suficiente antelación","Rápido para no estorbar"],1,"Señalice con tiempo y espere el hueco."],
+["El intermitente derecho se usa para indicar…",["un desplazamiento lateral o giro a la derecha","un cambio de sentido","un giro a la izquierda"],0,"Para cambios de carril o giros hacia la derecha."],
+["Fuera de poblado, ¿qué separación debe dejar al adelantar a un peatón?",["1,5 m como máximo","Una proporcional a la vía","Al menos 1,5 m, ocupando parte o todo el carril contiguo si se dan las condiciones"],2,"Igual que con ciclistas: mínimo 1,5 m."],
+["En una curva sin visibilidad marcada con línea discontinua y sin señal que lo prohíba, ¿puede adelantar?",["Sí, porque la línea lo permite","Sí, si no ve a nadie de frente","No, si tiene que invadir el sentido contrario"],2,"En curvas sin visibilidad está prohibido adelantar invadiendo el sentido contrario, aunque la línea sea discontinua."],
+["¿Se puede producir una detención en una autopista?",["No, nunca","Solo en áreas de descanso","Sí, por necesidades de la circulación (un atasco, por ejemplo)"],2,"Detención no es parada: es quedarse quieto por el tráfico, y en un atasco ocurre en cualquier vía."],
+["¿Puede una bicicleta adelantar por el arcén a un carro de tracción animal?",["Sí, sin límites","Sí, si no van en paralelo más de 200 m o 15 segundos","No"],1,"Los vehículos que van por el arcén pueden adelantarse entre sí con ese límite."],
+["En una vía de sentido único, para girar a la izquierda debe colocarse…",["en el centro","en el borde izquierdo","en el borde derecho"],1,"Pegado a la izquierda, como si fuera el borde de su lado."],
+["¿Puede parar con su turismo en un carril bus?",["Sí, menos de 2 minutos","No","Sí, para dejar pasajeros"],1,"El carril bus no se puede usar para parar."],
+["En una vía de doble sentido con el tranvía por el centro, ¿puede adelantarlo por la derecha?",["No, nunca por la derecha","No, el tranvía tiene preferencia","Sí"],2,"Cuando el tranvía va por el centro de una calzada de doble sentido, se le adelanta por la derecha."],
+["Durante un adelantamiento surge un peligro. ¿Debe reducir la velocidad el vehículo adelantado?",["Sí, está obligado","No, es cosa del que adelanta","No"],0,"El adelantado también debe colaborar para evitar el accidente."],
+["Fuera de poblado, con 3 carriles en su sentido, ¿desde qué carril gira a la izquierda?",["Desde el central","Desde el de la izquierda","Desde el eje de la calzada"],1,"Colóquese con antelación en el carril de la izquierda."]
+],'x');
+T(8,[
+["Amanece pero aún no ha salido el sol. Va por una vía interurbana suficientemente iluminada. ¿Qué luces lleva?",["Solo posición","Posición y cruce","Ninguna"],1,"Entre la puesta y la salida del sol, en vía iluminada: luz de cruce (con la de posición)."],
+["Por una avería del alumbrado tiene que circular de noche con menos luz de la debida. ¿Qué hace?",["Parar en el arcén de inmediato","Seguir igual hasta el taller","Reducir la velocidad hasta la que le permita parar dentro de la zona que ilumina"],2,"Y repararlo cuanto antes."],
+["Con niebla densa de día, ¿qué antiniebla es obligatoria?",["La trasera","La delantera","Las dos"],0,"La trasera es obligatoria con niebla densa; la delantera es opcional."]
+],'x');
+T(9,[
+["Un conductor novel tiene las lunas tintadas. ¿Debe llevar la placa L?",["No, porque no se vería","Sí, en la parte trasera izquierda, por fuera y visible","Sí, por dentro aunque no se vea"],1,"Debe verse: si las lunas son tintadas, se coloca en el exterior.","L"],
+["¿Qué indica esta señal?",["Calzada de sentido único","Obligación de seguir recto","Calzada de doble sentido"],0,"Cuadrada azul con flecha blanca: calzada de sentido único.","unico"],
+["La señal de obligación de alumbrado de corto alcance (disco azul con un faro) obliga a…",["recordar encender las luces","encender alguna luz","encender como mínimo la luz de corto alcance"],2,"Puede llevar la de largo alcance si procede, pero como mínimo la de cruce."],
+["Al pasar la señal de fin de obligación de alumbrado de corto alcance, debe…",["apagar la luz de cruce","usar cortas o largas obligatoriamente","mantener el cruce si la visibilidad lo exige"],2,"Termina la obligación por la señal, no la que imponga la visibilidad."],
+["Si los trazos de una línea discontinua están mucho más juntos de lo normal, indica…",["que no se puede cruzar","que debe frenar","que se acerca a un tramo peligroso, que puede acabar en línea continua"],2,"Es un aviso de que viene una zona con peligro."]
+],'x');
+T(10,[
+["La antigüedad para la primera ITV de un vehículo se cuenta desde…",["la compra","su primera matriculación","la inspección de fábrica"],1,"Turismo particular: exento los 4 primeros años desde la matriculación."],
+["Después de abrocharse el cinturón, conviene…",["ponerle una pinza para que quede holgado","comprobar que está bien colocado y ajustado","aflojarlo en el abdomen"],1,"Holgado pierde eficacia."],
+["¿Cuál es la postura correcta al volante?",["Piernas algo flexionadas y espalda recta","Piernas estiradas y cuerpo hacia atrás","Piernas dobladas y cuerpo hacia delante"],0,"Espalda apoyada y brazos y piernas ligeramente flexionados."],
+["En una inspección en carretera, el inspector pide una revisión más a fondo de su furgoneta. ¿Dónde se hace?",["Siempre en una unidad móvil","En una unidad móvil o en una estación ITV fija cercana","Siempre en una ITV fija"],1,"Puede hacerse en cualquiera de las dos."]
+],'x');
+T(11,[
+["Presencia un accidente con heridos en el que no está implicado. ¿Debe ayudar?",["Sí, siempre, aunque ya haya ayuda organizada","Sí, salvo que claramente no haga falta su colaboración","No, solo los implicados"],1,"Hay obligación de auxiliar salvo que ya no sea necesario."]
+],'x');
+T(12,[
+["¿De qué material suele ser el parabrisas, por seguridad pasiva?",["Cristal laminado: si se rompe se agrieta pero no se deshace en trozos","Cristal blindado","Cristal templado, por aislar del ruido"],0,"El laminado queda unido por una lámina plástica y no se desmenuza."],
+["¿Qué sistema detecta una emergencia con peatones o ciclistas y frena solo para evitar el choque?",["Un sistema de advertencia de distracciones","La frenada automática de emergencia con detección de peatones y ciclistas (AEB)","El control de crucero"],1,"El AEB frena automáticamente si el conductor no reacciona."],
+["Si los neumáticos llevan menos presión de la debida y se gastan de forma irregular, puede notar que…",["el volante vibra, más cuanto mayor es la velocidad","frena con menos esfuerzo","entran peor las marchas"],0,"Revise presiones y equilibrado."],
+["¿Cómo sabe que las pastillas de freno están gastadas?",["Por chirridos o ruidos raros al frenar","Porque no tocan el disco","Las pastillas no se gastan"],0,"Muchos coches también tienen un testigo de desgaste."]
+],'x');
+T(13,[
+["La conducción eficiente…",["ahorra combustible pero no contamina menos","ahorra combustible y reduce la contaminación","contamina menos pero no ahorra"],1,"Puede ahorrar alrededor de un 15–20 % de combustible y reduce emisiones."],
+["Con lluvia, para compensar el riesgo hay que…",["aumentar la distancia de seguridad","reducirla y encender las cortas","bajar la presión de los neumáticos"],0,"Con el suelo mojado se frena peor."],
+["Para anticiparse al peligro, todo conductor debe…",["estar siempre preparado para reaccionar","pensar que los demás son los que se equivocan","llevar el pie apoyado en el freno"],0,"Es la base de la conducción preventiva."]
+],'x');
+
+</script><script>
+// Conceptos que más se fallan según los informes anuales de PONS Seguridad Vial (2020-2024) y webs de test. Preguntas redactadas por Claude.
+T(0,[
+["¿Se puede conducir un pick-up con el permiso B?",["No","Sí, solo con 2 años de antigüedad","Sí, si tiene hasta 9 plazas con el conductor y no pasa de 3.500 kg de MMA"],2,"Cuenta como cualquier otro automóvil: lo que importa es la MMA y las plazas."],
+["¿Se puede conducir una motocicleta con sidecar con el permiso B?",["Sí","Como norma general, no","Sí, con una autorización especial"],1,"Con el B, por norma general, no se conducen motocicletas."],
+["¿Un ciclomotor es un «vehículo de motor» según la definición legal?",["No","Sí, porque tiene motor","Sí, porque se mueve solo"],0,"La definición de vehículo de motor excluye expresamente a los ciclomotores (y a tranvías, VMP y bicis con pedaleo asistido)."],
+["Un vehículo derivado de turismo está pensado para…",["transportar personas","transportar personas y mercancías a la vez","servicios o transporte exclusivo de mercancías"],2,"Es un turismo adaptado (una furgoneta pequeña) para mercancías o servicios."],
+["¿Cómo es una bicicleta con pedaleo asistido?",["Lleva un motor que funciona sin pedalear","Tiene un motor eléctrico de hasta 250 W que deja de ayudar a 25 km/h o al dejar de pedalear","Es un ciclomotor"],1,"Si el motor ayuda sin pedalear o pasa de 25 km/h, ya no es una bici de pedaleo asistido."],
+["¿Puede un vehículo de movilidad personal (patinete) tener asiento?",["Nunca","Sí, si tiene sistema de autoequilibrado","Sí, siempre"],1,"Solo los VMP con autoequilibrado pueden llevar sillín."]
+],'top');
+T(1,[
+["¿Qué sanción tiene usar el móvil sujetándolo con la mano, aunque esté parado en un semáforo?",["Solo multa","200 € y 6 puntos","100 € y 3 puntos"],1,"Desde 2022 son 6 puntos. Parado en un semáforo o atasco sigue estando circulando."],
+["¿Pueden los motoristas usar intercomunicadores inalámbricos en el casco?",["No, nunca","Sí, si están homologados y no afectan a la seguridad","Solo para escuchar música"],1,"Los sistemas homologados para comunicación o navegación están permitidos."],
+["¿A quién puede hacer la prueba de alcohol un agente?",["Solo a quien tenga un accidente","A cualquier conductor, por ejemplo en un control preventivo o si ha cometido una infracción","Solo a los profesionales"],1,"Todo conductor está obligado a someterse, también en controles preventivos."],
+["Los peatones tienen prioridad sobre los vehículos…",["en los pasos de peatones señalizados, cuando el vehículo gira hacia una calle por la que cruzan y cuando cruza un arcén por el que circulan","nunca","solo si hay semáforo"],0,"Fuera de esos casos, el peatón debe cruzar por lugares adecuados y cediendo el paso."],
+["Si un conductor profesional pierde todos los puntos, ¿cuánto tiene que esperar para recuperar el permiso?",["2 años","6 meses","3 meses"],2,"Profesionales: 3 meses. El resto de conductores: 6 meses."],
+["¿Pueden circular los patinetes eléctricos (VMP) por vías interurbanas?",["Sí, por el arcén","No","Sí, a menos de 25 km/h"],1,"Tampoco por aceras, travesías, autopistas, autovías ni túneles urbanos. Desde 2026 se les puede permitir ir fuera de poblado por vías segregadas, como carriles bici."]
+],'top');
+T(2,[
+["De día, ¿cómo se señaliza una carga que sobresale por detrás?",["Con la V-20 (franjas rojas y blancas)","Con un trapo rojo","No hace falta"],0,"De noche o con poca visibilidad, además, luz blanca delante y roja detrás si sobresale.","v20"]
+],'top');
+T(4,[
+["Fuera de poblado, en una autovía con 3 carriles por sentido, ¿puede circular normalmente por el central?",["No, debe ir por el derecho y usar los otros solo cuando el tráfico lo justifique","Sí, siempre","Solo los turismos"],0,"Lo normal es el carril derecho; los demás cuando el tráfico lo aconseje y sin entorpecer."],
+["Un turismo con etiqueta CERO, ¿puede usar un carril VAO aunque solo vaya el conductor?",["No","Sí","Solo de noche"],1,"Los vehículos CERO son una de las excepciones de ocupación en los carriles VAO, salvo señal en contra."],
+["¿Qué es una zona de bajas emisiones (ZBE)?",["Una zona sin tráfico","Una zona donde solo pueden entrar ciertos vehículos según su nivel de contaminación (etiqueta)","Una zona con límite de 20 km/h"],1,"El acceso depende de la etiqueta ambiental del vehículo."]
+],'top');
+T(5,[
+["Velocidad máxima de un turismo en una calle con calzada y acera al mismo nivel (plataforma única):",["30 km/h","20 km/h","50 km/h"],1,"20 km/h. Un carril por sentido: 30. Dos o más carriles por sentido: 50."],
+["Velocidad máxima de un turismo en una calle con un solo carril por sentido:",["30 km/h","50 km/h","40 km/h"],0,"30 km/h desde 2021."],
+["Velocidad máxima de un turismo en una calle con dos o más carriles por sentido:",["30 km/h","50 km/h","60 km/h"],1,"50 km/h, salvo señal."],
+["En una carretera convencional limitada a 90 km/h, ¿a qué velocidad máxima puede adelantar una moto?",["110 km/h","90 km/h","100 km/h"],1,"Ya no existe el margen de +20 km/h para adelantar."],
+["¿Cuál es la velocidad máxima de un tractor que arrastra un remolque fuera de poblado?",["25 km/h","40 km/h","70 km/h"],0,"Es una de las velocidades que más se fallan."]
+],'top');
+T(6,[
+["Con el semáforo en rojo y una flecha verde a la derecha, ¿tiene prioridad al girar?",["Sí","No: puede pasar, pero cediendo el paso a peatones y vehículos","No puede girar"],1,"La flecha verde permite el movimiento, no da prioridad.","semflecha"],
+["En una marca de STOP en el suelo, ¿dónde debe detenerse?",["Antes de la señal vertical","En la línea de detención (sin rebasarla)","Encima de la línea"],1,"En la línea de detención; si no hay, donde tenga visibilidad sin invadir la vía."],
+["Un semáforo con la silueta de una bicicleta afecta a…",["solo a bicicletas","a ciclos y ciclomotores","a todos los vehículos"],1,"Aunque el dibujo sea una bici, regula también a los ciclomotores."]
+],'top');
+T(7,[
+["¿Puede parar delante de un vado señalizado?",["Sí, puede parar pero no estacionar","No, ni parar ni estacionar","Sí, puede estacionar menos de 5 minutos"],0,"Parar (hasta 2 minutos sin bajarse) sí; estacionar no."],
+["Una curva sin visibilidad, con línea discontinua y sin señal de prohibido adelantar. ¿Puede adelantar?",["Sí, porque la línea es discontinua","Sí, siempre que no invada el sentido contrario","No, nunca"],1,"Lo prohibido es invadir el sentido contrario sin visibilidad (por ejemplo, sí podría adelantar a una bici sin invadirlo)."],
+["¿Se pueden usar ráfagas de luz para avisar de que va a adelantar?",["Solo fuera de poblado","Sí, dentro y fuera de poblado","No, nunca"],1,"Las ráfagas sí; el claxon solo fuera de poblado."],
+["¿Dónde se puede usar el claxon para avisar de que va a adelantar?",["Solo fuera de poblado","En cualquier sitio","Solo en ciudad"],0,"En poblado, el claxon solo para evitar un accidente."],
+["Se avería en una autopista. ¿Debe salir a poner los triángulos?",["Sí, a 50 m","No: se usa la luz V-16, que se coloca sin bajar del coche","Sí, uno delante y otro detrás"],1,"Desde 2026 la V-16 conectada sustituye a los triángulos."],
+["Va a salir marcha atrás de un aparcamiento en batería. ¿Qué hace la alerta de tráfico cruzado?",["Frena siempre el coche","Avisa con sonido o luz si se acerca un vehículo por los lados","Aparca sola"],1,"Detecta vehículos que se acercan por detrás en perpendicular."]
+],'top');
+T(8,[
+["Con niebla densa, ¿basta con las luces de posición y de cruce?",["Sí","No, también debe encender la antiniebla trasera","Sí, con las largas"],1,"La antiniebla trasera es obligatoria con niebla densa."],
+["¿Son obligatorias las luces de posición laterales en todos los turismos?",["Sí","No, solo en vehículos de más de 6 m de longitud","Solo de noche"],1,"Son obligatorias en vehículos de más de 6 m."]
+],'top');
+T(9,[
+["¿Qué prohíbe esta señal?",["Solo girar a la izquierda","Girar a la izquierda y también cambiar de sentido","Seguir recto"],1,"Casi todos olvidan que también prohíbe el cambio de sentido.","noizq"],
+["¿Qué indica esta señal (prohibido estacionar con marco negro)?",["Prohibido estacionar","Zona de estacionamiento de duración limitada: hay que indicar la hora de llegada","Zona de carga y descarga"],1,"Sin el marco negro sería prohibido estacionar.","estlimitado"],
+["¿A quién prohíbe la entrada esta señal?",["Solo a camiones de más de 3.500 kg","A todos los vehículos destinados al transporte de mercancías","Solo a camiones"],1,"Aunque el dibujo sea un camión, afecta también a furgonetas de mercancías.","nomercancias"],
+["¿Puede pasar un ciclomotor por donde está esta señal?",["No","Sí: solo prohíbe las motocicletas","Solo de día"],1,"La prohibición es para motocicletas; el ciclomotor no lo es.","nomotos"],
+["¿Qué indica esta señal?",["Camino solo para bicicletas","Senda reservada a peatones y ciclistas, separada del tráfico de vehículos","Peligro por peatones y ciclistas"],1,"La de solo ciclos es el disco azul con una bici.","senda"],
+["¿Qué indica esta señal?",["Peligro por la proximidad de un lugar frecuentado por niños (colegio, parque)","Paso de peatones","Calle residencial"],0,"Triángulo de peligro: niños.","pninos"]
+],'top');
+T(10,[
+["Si vende su coche, ¿tiene que comunicarlo?",["No, lo hace el comprador","Sí, a la Jefatura de Tráfico en un plazo de 10 días","Solo si lo pide la aseguradora"],1,"El vendedor notifica la venta en 10 días; así deja de ser responsable del vehículo."],
+["El resultado de la ITV ha sido desfavorable. ¿Qué tiene que hacer?",["Nada","Reparar los defectos y volver a la ITV en un plazo de 2 meses","Volver en 1 año"],1,"Con resultado desfavorable solo puede circular para ir al taller y volver a la ITV."],
+["Además del airbag frontal, ¿hay otros?",["No","Sí: laterales, de cortina (cabeza) y de rodilla, entre otros","Solo en coches de lujo"],1,"Hay varios tipos para proteger distintas partes del cuerpo."]
+],'top');
+T(12,[
+["¿Para qué sirve el asistente de arranque en pendiente?",["Evita que el coche se vaya hacia atrás al soltar el freno en una cuesta","Acelera solo","Cambia de marcha solo"],0,"Mantiene el freno un instante mientras pasa el pie al acelerador."],
+["¿Qué sistema avisa de que hay vehículos o peatones en el ángulo muerto?",["El ESP","El detector de ángulo muerto (BSM/BSIS)","El ABS"],1,"Suele encender un testigo en el retrovisor."]
+],'top');
+T(13,[
+["Llueve y va a adelantar a un camión. Antes, conviene…",["poner el limpiaparabrisas a la máxima velocidad","encender las largas","acercarse mucho"],0,"El camión levanta mucha agua y al pasar a su lado se pierde visibilidad de golpe."],
+["Para subir una cuesta con nieve, ¿qué marcha usa?",["La más corta posible","La más larga posible, con suavidad","Punto muerto"],1,"Una marcha larga transmite menos fuerza a las ruedas y patinan menos."]
+],'top');
+
+</script><script>
+// Tanda de investigación (11-12-2026): datos del temario oficial de la DGT, Reglamento General de Circulación (art. 48)
+// y reforma RD 518/2026 (en vigor desde el 1-10-2026). Preguntas redactadas por Claude.
+T(0,[
+["¿Cuántas personas puede llevar como máximo un ciclomotor de dos ruedas?",["Una","Dos (conductor y pasajero)","Tres"],1,"Con su asiento homologado para pasajero."],
+["¿Qué potencia máxima tiene un cuatriciclo pesado?",["4 kW","15 kW","35 kW"],1,"Además, su masa en vacío no supera 450 kg (600 kg si es de mercancías)."],
+["Un vehículo para personas de movilidad reducida no puede superar por construcción…",["25 km/h","45 km/h","60 km/h"],1,"Y su masa en vacío es de hasta 350 kg."],
+["¿A qué edad se puede obtener el permiso AM (ciclomotores)?",["14 años","15 años","16 años"],1,"AM: 15. A1: 16. A2 y B: 18."],
+["El permiso A1 permite conducir motos de hasta…",["125 cm³ y 11 kW","250 cm³","50 cm³"],0,"Motocicletas ligeras: 125 cm³ y 11 kW."],
+["Para llevar un remolque de más de 750 kg cuando el conjunto pasa de 3.500 kg necesita…",["el permiso B","el permiso B+E","el permiso C1"],1,"El B+E permite remolques de hasta 3.500 kg."],
+["Desde octubre de 2026, ¿qué edad mínima hace falta para conducir un patinete eléctrico (VMP)?",["12 años","15 años","18 años"],1,"Lo fija la reforma del Reglamento en vigor desde el 1 de octubre de 2026."],
+["¿A partir de qué longitud un vehículo debe llevar la placa de vehículo largo?",["Más de 12 m","Más de 7 m","Más de 18 m"],0,"Se coloca en la parte trasera."],
+["Un vehículo con la placa de vehículo lento circula a…",["40 km/h como máximo","60 km/h","25 km/h"],0,"La placa avisa a los de detrás de que va despacio."]
+],'r');
+T(1,[
+["Desde octubre de 2026, un ciclista adulto sube un puerto en vía interurbana con mucho calor. ¿Puede ir sin casco?",["Sí, por el calor","No: se han eliminado las excepciones","Sí, si va despacio"],1,"La reforma de 2026 suprime las excepciones: en vías interurbanas el casco es siempre obligatorio para ciclistas."],
+["Desde octubre de 2026, ¿están exentos los taxistas de llevar el cinturón en ciudad?",["Sí","No, ya no existe esa exención","Solo con pasajeros"],1,"Se suprimen las exenciones de taxis, vehículos de mercancías y autoescuelas."],
+["Desde octubre de 2026, ¿debe llevar el cinturón un profesor de autoescuela durante las clases?",["No","Sí","Solo en autovía"],1,"Su antigua exención desapareció con la reforma."],
+["Un usuario de patinete eléctrico circula de noche. Desde octubre de 2026 debe llevar…",["casco y chaleco o prenda reflectante","solo una luz","nada especial"],0,"No llevarlos es infracción grave (200 €)."],
+["Un peatón camina de noche por el arcén de una carretera interurbana. Debe llevar…",["una prenda o elemento reflectante visible a 150 m","casco","nada"],0,"También es obligatorio para ciclistas de noche o con poca visibilidad."],
+["Los animales que circulan por una carretera deben ir conducidos por…",["una persona mayor de 18 años","cualquier persona","nadie, si van en grupo"],0,"Y por la vía pecuaria si existe."],
+["Un conductor (no novel) da entre 0,25 y 0,50 mg/l de alcohol en aire. ¿Cuántos puntos pierde?",["2","4","6"],1,"De 0,25 a 0,50: 4 puntos y 500 €. Por encima de 0,50: 6 puntos y 1.000 €."],
+["Un conductor (no novel) da más de 0,50 mg/l de alcohol en aire. ¿Cuántos puntos pierde?",["4","6","8"],1,"6 puntos y 1.000 €; a partir de 0,60 ya es delito."],
+["Conducir con presencia de drogas en el organismo supone…",["6 puntos y 1.000 €","2 puntos","solo una advertencia"],0,"Infracción muy grave."],
+["¿Cómo se hace normalmente la prueba de drogas en un control?",["Con una muestra de saliva","Siempre con análisis de sangre","Con orina"],0,"Si da positivo se toma una segunda muestra para analizarla en laboratorio."],
+["Hablar por el móvil mientras se conduce multiplica el riesgo de accidente aproximadamente por…",["2","4","10"],1,"Incluso con manos libres, la conversación distrae."],
+["¿Sirve el permiso de conducir digital de la app miDGT para conducir en España?",["Sí","No, solo el de plástico","Solo en ciudad"],0,"En España tiene la misma validez; para conducir en el extranjero conviene llevar el físico."],
+["Desde octubre de 2026, en ciudad, ¿por dónde deben circular preferentemente los ciclistas?",["Pegados al bordillo","Por el centro del carril","Por la acera"],1,"Así se les ve mejor y se evitan adelantamientos peligrosos."],
+["Desde octubre de 2026, en ciudad, ¿qué distancia mínima debe dejar detrás de un ciclista que va en su mismo carril?",["2 metros","5 metros","10 metros"],1,"Lo fija la reforma para proteger a los usuarios vulnerables."],
+["Mezclar alcohol y medicamentos…",["multiplica los efectos de ambos","anula el alcohol","no tiene efecto"],0,"Nunca se deben combinar si se va a conducir."]
+],'r');
+T(2,[
+["¿Cuál es la anchura máxima permitida de un vehículo, con carácter general?",["2,55 m","3 m","2,10 m"],0,"Altura máxima general: 4 m."],
+["¿Cuál es la altura máxima permitida de un vehículo, con carácter general?",["3,5 m","4 m","4,5 m"],1,"Algunos, como los autobuses, tienen excepciones."],
+["¿Cuál es la longitud máxima de un vehículo de motor rígido (sin remolque)?",["12 m","18,75 m","10 m"],0,"Con remolque, hasta 18,75 m; articulado, 16,50 m."],
+["En un vehículo de mercancías de 5 m o menos, la carga puede sobresalir por delante y por detrás…",["un tercio de su longitud","un metro","nada"],0,"En los de más de 5 m: 2 m por delante y 3 m por detrás."],
+["En un vehículo de mercancías de más de 5 m, ¿cuánto puede sobresalir la carga por detrás?",["1 m","3 m","5 m"],1,"Y hasta 2 m por delante."],
+["En una motocicleta, ¿cuánto puede sobresalir la carga por detrás?",["Nada","0,25 m","1 m"],1,"Por delante, nada; por cada lado, hasta 0,50 m."],
+["¿Cómo puede llevar un adulto a un niño de menos de 7 años en bicicleta?",["En un asiento adicional homologado","En el manillar","De ninguna manera"],0,"El conductor debe ser mayor de edad."],
+["¿Cuánto puede pesar como máximo el remolque de una moto?",["Lo mismo que la moto","La mitad de la masa en vacío de la moto","200 kg siempre"],1,"Y la moto con remolque reduce su velocidad máxima."],
+["Un remolque de más de 750 kg de MMA lleva…",["su propia matrícula","la matrícula del coche","ninguna matrícula"],0,"Los remolques ligeros (hasta 750 kg) llevan la del vehículo que los arrastra."]
+],'r');
+T(3,[
+["¿En qué proporción de accidentes interviene el factor humano?",["Entre el 70 y el 90 %","Un 10 %","Un 40 %"],0,"La vía influye en un 10–35 % y el vehículo en un 4–13 % (pueden coincidir varios factores)."],
+["Para los jóvenes de 15 a 29 años en España, los accidentes de tráfico son…",["la primera causa de muerte","una causa poco importante","la décima causa"],0,"Por eso la formación vial insiste tanto en ellos."],
+["¿Qué temperatura se recomienda en el interior del coche?",["Unos 21–23 °C","28 °C","16 °C"],0,"El calor excesivo produce somnolencia y más tiempo de reacción."],
+["¿Qué grupos de edad sufren más accidentes por distracción?",["De 18 a 25 años y mayores de 70","De 40 a 50 años","Solo los mayores"],0,"Los jóvenes por exceso de confianza; los mayores por pérdida de facultades."],
+["Con la edad, una de las capacidades que más empeora para conducir es…",["la visión nocturna y la recuperación tras un deslumbramiento","el oído musical","la fuerza"],0,"Conviene revisar la vista con regularidad."],
+["Después de comer, ¿cuánto se recomienda esperar antes de conducir?",["Nada","Unos 15–20 minutos, y comer ligero","3 horas"],1,"Así se reduce la somnolencia de la digestión."]
+],'r');
+T(4,[
+["Una calzada se considera estrecha cuando tiene menos de…",["6,5 m de anchura","10 m","4 m"],0,"Un carril es estrecho si mide menos de 3 m."],
+["Un carril se considera estrecho cuando mide menos de…",["3 m","2 m","4,5 m"],0,"En calzadas estrechas hay que extremar la precaución al cruzarse."],
+["En vías con dos o más carriles por sentido, los camiones de más de 3.500 kg y los vehículos de más de 7 m de largo deben ir…",["por el carril derecho","por cualquier carril","por el izquierdo"],0,"Salvo para adelantar o girar."],
+["Desde octubre de 2026, si hay un atasco en una autovía de dos carriles por sentido, debe…",["abrir un carril de emergencia en el centro, apartándose hacia los lados","pegarse al de delante","usar el arcén"],0,"Se forma en cuanto el tráfico va a paso de peatón o se para, sin esperar a oír la sirena."],
+["Desde octubre de 2026, con tres o más carriles por sentido, ¿dónde se abre el carril de emergencia en un atasco?",["Entre el carril izquierdo y el de al lado","Por el arcén derecho","En el carril derecho"],0,"Con dos carriles, en el centro."],
+["Desde octubre de 2026, con nieve en autopistas y autovías…",["está prohibido adelantar y se circula solo por el carril derecho","se puede usar cualquier carril","solo pueden circular motos"],0,"El carril izquierdo queda libre para emergencias y quitanieves."],
+["Desde octubre de 2026, en atascos, ¿pueden las motos circular por el arcén derecho?",["Sí, a 30 km/h como máximo y en tramos señalizados","Sí, a cualquier velocidad","No, nunca"],0,"Solo donde la señalización lo permita."],
+["Un camino escolar seguro es…",["un itinerario preparado por la autoridad para que los niños vayan al colegio a pie, en bici o en transporte público","una calle cerrada al tráfico siempre","un carril bus"],0,"La reforma de 2026 le da reconocimiento legal."],
+["¿Pueden circular las bicicletas por una vía ciclista en sentido contrario al de los coches?",["Solo si la señalización lo permite (carril bici a contrasentido)","Siempre","Nunca"],0,"El nuevo catálogo incluye una señal específica para ello."]
+],'r');
+T(5,[
+["¿Cuál es la velocidad máxima de un autobús en autovía?",["90 km/h","100 km/h","120 km/h"],1,"En carretera convencional, 90 km/h."],
+["¿Cuál es la velocidad máxima de una furgoneta (vehículo de mercancías) en autovía?",["90 km/h","100 km/h","120 km/h"],0,"En carretera convencional, 80 km/h."],
+["¿Cuál es la velocidad máxima de un camión en una carretera convencional?",["80 km/h","90 km/h","70 km/h"],0,"En autopista o autovía, 90 km/h."],
+["Un vehículo derivado de turismo, ¿a qué velocidad máxima va en autovía?",["120 km/h","100 km/h","90 km/h"],1,"Como los autobuses y los mixtos adaptables: 100 en autovía y 90 en convencional."],
+["Una autocaravana de hasta 3.500 kg, ¿a qué velocidad máxima va en autovía?",["90 km/h","100 km/h","120 km/h"],2,"Hasta 3.500 kg va como un turismo; si pesa más, 90 km/h."],
+["Un turismo con remolque, ¿a qué velocidad máxima va por carretera convencional?",["90 km/h","80 km/h","70 km/h"],1,"En autovía, 90 km/h."],
+["Un autobús de transporte escolar debe ir…",["10 km/h por debajo del límite de su tipo de vehículo","al mismo límite","a la mitad"],0,"Igual que los que llevan mercancías peligrosas."],
+["¿Cuál es la velocidad máxima en una vía sin pavimentar?",["30 km/h","45 km/h","50 km/h"],0,"Para cualquier tipo de vehículo."],
+["En una carretera limitada a 90 km/h, la velocidad mínima de un turismo es…",["45 km/h","60 km/h","30 km/h"],0,"Por regla general, la mitad del límite de la vía."],
+["Salvo señal, ¿a qué velocidad máxima se circula por una autovía que atraviesa una ciudad?",["120 km/h","80 km/h","50 km/h"],1,"Las autopistas y autovías urbanas tienen 80 km/h por defecto."],
+["¿Pueden los ciclistas superar los 45 km/h?",["Nunca","Sí, en bajadas donde las circunstancias lo permitan","Solo en ciudad"],1,"Su límite es 45 km/h, salvo en tramos en descenso."],
+["Desde octubre de 2026, al adelantar a un ciclista en vía interurbana debe…",["reducir al menos 20 km/h respecto al límite de la vía","mantener la velocidad","pitar"],0,"Además de dejar 1,5 m (y cambiar del todo de carril si hay más de uno por sentido)."],
+["Desde octubre de 2026, al pasar junto a un vehículo detenido por avería o accidente en vía interurbana, debe…",["dejar 1,5 m de separación y reducir al menos 20 km/h","pasar rápido","detenerse siempre"],0,"Protege a quienes están junto al vehículo parado."],
+["¿Cuál es la velocidad máxima en una zona señalizada como «Zona 30»?",["30 km/h","40 km/h","50 km/h"],0,"Suele combinarse con medidas para calmar el tráfico."],
+["En una calle residencial o zona de prioridad peatonal, ¿a qué velocidad máxima se circula?",["20 km/h","30 km/h","10 km/h"],0,"Y los peatones tienen prioridad."]
+],'r');
+T(6,[
+["Un agente mueve el brazo extendido de arriba abajo. ¿Qué indica?",["Que reduzca la velocidad","Que se detenga","Que acelere"],0,"Movimientos alternativos del brazo hacia abajo: disminuir la marcha."],
+["De noche, un agente balancea una luz roja o amarilla. ¿Qué indica?",["Que se detengan los vehículos hacia los que apunta la luz","Que circulen deprisa","Nada"],0,"Obliga a parar a quienes se dirige la luz."],
+["Ceder el paso significa…",["no obligar al que tiene prioridad a cambiar su trayectoria o velocidad","parar siempre","pitar para avisar"],0,"Si para ello hace falta detenerse, hay que hacerlo."],
+["¿A qué distancia deben verse las señales de los agentes?",["Unos 150 m","20 m","500 m"],0,"Por eso suelen usar chalecos y elementos reflectantes."],
+["Entra en una glorieta y quiere salir por la tercera salida. ¿Qué hace al acercarse a ella?",["Se coloca a tiempo en el carril exterior y señaliza la salida","Sale desde el carril interior","No señaliza"],0,"La salida siempre desde el carril derecho, con el intermitente."]
+],'r');
+T(7,[
+["¿Qué es la regla R.S.M. antes de una maniobra?",["Retrovisor, Señal, Maniobra","Reducir, Seguir, Mirar","Revisar, Salir, Marchar"],0,"Primero observar, luego avisar y por último maniobrar."],
+["Para indicar con el brazo que va a girar a la izquierda…",["extiende el brazo izquierdo en horizontal","levanta el brazo doblado","mueve el brazo arriba y abajo"],0,"El brazo doblado hacia arriba indica giro a la derecha."],
+["Está prohibido estacionar si entre su vehículo y una línea continua quedan menos de…",["3 m","1 m","10 m"],0,"Los demás no podrían pasar sin pisar la línea."],
+["¿Se puede circular marcha atrás en una autopista o autovía?",["Sí, 15 m","No, está prohibido","Solo para salir del arcén"],1,"Prohibido en autopistas y autovías."],
+["¿Se puede parar en un paso de peatones?",["Sí, menos de 2 minutos","No","Solo de noche"],1,"Prohibido parar y estacionar en pasos de peatones."],
+["¿Se puede adelantar en un paso a nivel?",["Sí, si hay barreras","No, en los pasos a nivel y sus proximidades está prohibido","Siempre"],1,"Es uno de los lugares donde está prohibido adelantar, junto con curvas sin visibilidad, intersecciones y pasos de peatones."],
+["En un atasco con filas paralelas, su fila avanza más rápido que la de la izquierda. ¿Está adelantando por la derecha?",["Sí, y está prohibido","No, en ese caso no se considera adelantamiento","Solo si cambia de carril"],1,"Con circulación densa en filas, que una avance más deprisa no es adelantamiento."],
+["Una señal de estacionamiento prohibido «los días impares» significa…",["que esos días no se puede estacionar en ese lado","que solo se estaciona en días impares","que es zona azul"],0,"Existen versiones para días pares, impares y quincenas."],
+["Antes de bajar del coche aparcado, como conductor debe…",["parar el motor, quitar la llave y dejar puesto el freno de estacionamiento","dejarlo en marcha","bajar sin más"],0,"Así evita que se mueva o que lo usen."],
+["Fuera de poblado, ¿cuándo puede parar su vehículo en la calzada?",["Solo si no hay arcén o no es posible salir de la calzada","Siempre que quiera","Nunca"],0,"Lo correcto es fuera de la calzada y del arcén siempre que se pueda."]
+],'r');
+T(8,[
+["¿Cuándo se puede usar la luz de carretera (largas)?",["De noche fuera de poblado en vías insuficientemente iluminadas, sin deslumbrar","Siempre","Solo en ciudad"],0,"Hay que cambiar a cortas al cruzarse o al seguir a otro vehículo de cerca."],
+["Una vía está insuficientemente iluminada cuando…",["no se puede leer la matrícula de un coche a 10 m ni ver uno oscuro a 50 m","hay farolas","es de día"],0,"Es el criterio práctico que da la DGT."],
+["¿De qué color son las luces de posición?",["Delante blancas, detrás rojas","Todas blancas","Delante amarillas, detrás azules"],0,"Las laterales (en vehículos largos) son amarillas."],
+["¿De qué color puede ser la antiniebla delantera?",["Blanca o amarilla","Roja","Azul"],0,"La trasera es roja."],
+["¿De qué color es la luz de marcha atrás?",["Blanca","Roja","Amarilla"],0,"Se enciende sola al meter la marcha atrás."],
+["¿De qué color son los intermitentes?",["Amarillo auto (ámbar)","Rojo","Blanco"],0,"Delante, detrás y a los lados."],
+["Tras un deslumbramiento nocturno, los ojos…",["tardan unos segundos en recuperarse","se recuperan al instante","no se ven afectados"],0,"Durante ese tiempo se conduce casi a ciegas: reduzca la velocidad."]
+],'r');
+T(9,[
+["En una curva, un panel con más flechas indica…",["mayor peligrosidad de la curva","más velocidad permitida","más curvas seguidas"],0,"Una flecha: peligro moderado; dos: considerable; tres: alto."],
+["Las balizas de aproximación a un paso a nivel con tres franjas rojas indican que está a…",["unos 300 m","unos 100 m","unos 50 m"],0,"Dos franjas: unos 200 m. Una: unos 100 m."],
+["Una señal circular de prohibición con dos coches y un número de metros indica…",["la separación mínima obligatoria entre vehículos","la distancia a un peligro","un aparcamiento"],0,"Hay que mantener al menos esa distancia con el de delante."],
+["En un puerto de montaña, un panel rojo en la señal de estado del puerto indica…",["cadenas o neumáticos de invierno obligatorios y 30 km/h como máximo","puerto cerrado siempre","circulación normal"],0,"Es una de las preguntas que más se fallan."],
+["La señal de cadenas obligatorias exige colocarlas…",["al menos en las ruedas motrices, una a cada lado","en todas las ruedas siempre","solo en la rueda derecha"],0,"Si no lleva cadenas, no puede pasar."],
+["El nuevo catálogo (2025) incluye una señal de obligación de neumáticos de invierno. ¿Qué exige?",["Circular con neumáticos de invierno (o cadenas, según la señal)","Circular despacio","Nada, es informativa"],0,"Aparece en zonas de montaña con nieve."],
+["El nuevo catálogo (2025) incluye una señal de entrada prohibida a vehículos de movilidad personal. ¿A quién afecta?",["A patinetes eléctricos y similares","A bicicletas","A motos"],0,"Hay otra que prohíbe a la vez ciclos y VMP."],
+["¿Qué indica la nueva señal de entrada prohibida según la etiqueta ambiental?",["Que solo pueden entrar los vehículos con la etiqueta permitida (zona de bajas emisiones)","Prohibido a todos","Zona de carga"],0,"Se usa en las ZBE."],
+["La nueva señal «Desmonte y continúe a pie» obliga a…",["ciclistas y usuarios de VMP a bajarse y seguir caminando","los coches a parar","los peatones a correr"],0,"Suele verse en zonas peatonales o tramos estrechos."],
+["Una señal de peligro con un jabalí indica…",["peligro por animales sueltos en libertad","coto de caza","zoológico"],0,"Reduzca la velocidad, sobre todo al amanecer y anochecer."],
+["La señal de adelantamiento prohibido para camiones, ¿afecta a los turismos?",["No, solo a camiones de más de 3.500 kg","Sí","Solo de noche"],0,"Los turismos pueden adelantar si no hay otra prohibición."],
+["Una señal que limita la masa por eje indica…",["la masa máxima que puede transmitir cada eje al suelo","la masa total del vehículo","el número de ejes"],0,"Afecta sobre todo a camiones."],
+["Una línea continua doble en el centro de la calzada…",["no se puede cruzar ni pisar desde ningún lado","se puede cruzar para adelantar","indica carril reversible"],0,"Es la separación más estricta entre sentidos.","doblecont"],
+["Una flecha curva pintada en el carril (flecha de retorno) indica…",["que debe volver a su carril porque se acaba la posibilidad de adelantar","que puede girar","que el carril se ensancha"],0,"Suele aparecer antes de que empiece una línea continua."],
+["¿Qué indica una señal de peligro de paso de ciclistas?",["Que más adelante hay un paso por donde cruzan ciclistas","Carril bici obligatorio","Prohibido a bicis"],0,"El nuevo catálogo distingue el paso de ciclistas del de peatones."]
+],'r');
+T(10,[
+["Al obtener por primera vez el permiso, ¿con cuántos puntos empieza?",["8","12","15"],0,"A los 2 años sin perder puntos pasa a 12."],
+["El curso de sensibilización para recuperar parte de los puntos dura…",["12 horas","4 horas","24 horas"],0,"Permite recuperar hasta 6 puntos."],
+["Si cambia de domicilio, debe comunicarlo a la DGT en…",["15 días","3 meses","1 año"],0,"Y la venta del vehículo, en 10 días."],
+["¿Dónde se coloca la pegatina de la ITV?",["En la parte superior derecha del parabrisas","En la luneta trasera","No hay que ponerla"],0,"No llevarla es sancionable."],
+["Un ciclomotor de dos ruedas pasa su primera ITV a los…",["3 años","4 años","1 año"],0,"Después, cada 2 años."],
+["Una furgoneta de mercancías de hasta 3.500 kg pasa su primera ITV a los…",["2 años","4 años","1 año"],0,"Los turismos particulares, a los 4."],
+["Tras un accidente, ¿en qué plazo debe avisar a su aseguradora?",["7 días","30 días","1 año"],0,"Cuanto antes, mejor."],
+["El seguro obligatorio del automóvil cubre…",["los daños causados a terceros (responsabilidad civil)","los daños de su propio coche","el robo"],0,"Lo demás depende del seguro voluntario que contrate."],
+["Circular con un vehículo sin seguro obligatorio…",["es infracción muy grave y el vehículo puede ser inmovilizado","está permitido unos días","es leve"],0,"Además, usted respondería de los daños."],
+["¿Se puede conducir con el permiso caducado?",["Sí, durante un mes","No","Sí, en ciudad"],1,"Hay que renovarlo antes de que caduque."],
+["¿Qué distancia mínima se recomienda entre el pecho y el volante?",["Unos 25 cm","5 cm","50 cm"],0,"Para que el airbag pueda abrirse sin dañarle."],
+["¿Qué distancia se recomienda entre la cabeza y el reposacabezas?",["4 cm o menos","15 cm","Da igual"],0,"Cuanto más cerca, menos latigazo en un choque por detrás."]
+],'r');
+T(11,[
+["¿Qué es la «hora de oro» en un accidente?",["El tiempo (1–2 horas) en que la atención médica es decisiva para salvar a los heridos graves","La hora del accidente","El tiempo para llamar al seguro"],0,"Por eso es tan importante avisar enseguida al 112."],
+["Si no tiene móvil para pedir ayuda en una autovía, puede usar…",["un poste SOS","el claxon","la radio"],0,"Están situados a lo largo de autopistas y autovías."],
+["En la reanimación cardiopulmonar, se hacen…",["30 compresiones y 2 insuflaciones","5 compresiones y 5 insuflaciones","solo insuflaciones"],0,"A un ritmo de 100–120 compresiones por minuto."],
+["Para saber si un herido respira, ¿cuánto tiempo debe observarlo?",["Unos 10 segundos","1 minuto","1 segundo"],0,"Mire, escuche y sienta."],
+["No auxiliar a una víctima de un accidente cuando se puede hacer sin riesgo es…",["un delito (omisión del deber de socorro)","una falta leve","algo permitido"],0,"Puede castigarse con cárcel."],
+["Ante una posible fractura, debe…",["inmovilizar la zona sin intentar colocar el hueso","estirar el miembro","mover al herido"],0,"Deje el miembro como está hasta que llegue la ayuda."],
+["¿Cuándo se podría trasladar a un herido en su propio vehículo?",["Solo si la ayuda va a tardar mucho y la vida del herido corre peligro inmediato","Siempre","Nunca, en ningún caso"],0,"Es una medida excepcional; lo normal es esperar a la ambulancia."]
+],'r');
+T(12,[
+["El sistema de lubricación del motor sirve para…",["reducir el rozamiento y el desgaste entre piezas","enfriar el habitáculo","cargar la batería"],0,"Por eso es clave revisar el nivel de aceite."],
+["En un aceite 10W40, ¿qué indica la «W»?",["Su comportamiento en frío (invierno)","Su peso","Que es para diésel"],0,"El número de la W se refiere a la viscosidad en frío."],
+["El cambio de aceite se hace mejor…",["con el motor parado y caliente","con el motor frío del todo","con el motor en marcha"],0,"Caliente, el aceite fluye mejor. Para medir el nivel, en cambio, mejor en frío."],
+["La rueda de repuesto conviene llevarla…",["algo más inflada que las demás","desinflada","igual que una bici"],0,"Pierde presión con el tiempo."],
+["Con una rueda de emergencia (de galleta), ¿a qué velocidad máxima se recomienda ir?",["80 km/h","120 km/h","40 km/h"],0,"Y solo unos 200 km, hasta reparar la rueda normal."],
+["¿Cada cuánto se recomienda revisar la presión de los neumáticos?",["Al menos una vez al mes y antes de un viaje largo","Una vez al año","Nunca"],0,"Siempre en frío."],
+["¿Cada cuántos años se recomienda cambiar los neumáticos aunque parezcan en buen estado?",["5 años","15 años","1 año"],0,"La goma envejece y pierde agarre."],
+["Si se enciende en marcha el testigo rojo de la batería, puede indicar…",["que la batería no se está cargando (fallo del alternador o la correa)","que la batería está llena","nada"],0,"Conviene ir al taller cuanto antes."]
+],'r');
+T(13,[
+["En buenas condiciones, ¿qué espacio de tiempo se recomienda con el vehículo de delante?",["2–3 segundos","Medio segundo","10 segundos"],0,"Añada al menos 1 segundo más con lluvia, nieve, niebla o de noche."],
+["¿Qué equipo básico conviene llevar en el coche?",["Luz V-16, chaleco, rueda de repuesto o kit antipinchazos y botiquín","Solo el chaleco","Nada"],0,"La V-16 conectada es la que vale desde 2026."],
+["Para un viaje en invierno por zona de nieve, conviene llevar…",["cadenas, depósito lleno, ropa de abrigo, agua, comida y linterna","solo gafas de sol","nada especial"],0,"Puede quedar atrapado horas en una retención."],
+["El aquaplaning es más probable…",["a alta velocidad y con neumáticos muy desgastados o muy anchos","a baja velocidad","con neumáticos nuevos"],0,"Reduzca la velocidad cuando haya agua en la calzada."],
+["En conducción eficiente, ¿se pueden saltar marchas?",["Sí, tanto al subir como al bajar","No, nunca","Solo al subir"],0,"Por ejemplo, de 3.ª a 5.ª si la velocidad lo permite."],
+["En conducción eficiente, ¿cómo se arranca el motor?",["Sin pisar el acelerador","Acelerando a fondo","Con el embrague a medias"],0,"Y se inicia la marcha justo después, sin esperar a que se caliente."],
+["En conducción eficiente, la primera marcha se usa…",["solo para iniciar la marcha","durante 1 km","nunca"],0,"Y se pasa a segunda enseguida."],
+["Conducir a velocidad constante y anticipándose permite…",["gastar menos combustible y frenar menos","ir más lento siempre","nada"],0,"Es la base de la conducción eficiente."]
+],'r');
+
+</script>
+<script>
+{
+// ---------- Señales dibujadas ----------
+const R='#d1202a',B='#0057a8',Y='#f4c400';
+const ring=`<circle cx="50" cy="50" r="42" fill="#fff" stroke="${R}" stroke-width="10"/>`;
+const disk=`<circle cx="50" cy="50" r="46" fill="${B}"/>`;
+const tri=`<path d="M50 8L94 87H6Z" fill="#fff" stroke="${R}" stroke-width="8" stroke-linejoin="round"/>`;
+const sq=(c=B)=>`<rect x="6" y="6" width="88" height="88" rx="8" fill="${c}" stroke="#fff" stroke-width="3"/>`;
+const txt=(t,c,s=38,y=63)=>`<text x="50" y="${y}" text-anchor="middle" font-family="Overpass,Arial,sans-serif" font-weight="800" font-size="${s}" fill="${c}">${t}</text>`;
+const arrow=(c,rot=0)=>`<path transform="rotate(${rot} 50 50)" d="M50 24L68 44H57V76H43V44H32Z" fill="${c}"/>`;
+const person=(tr='',c='#000')=>`<g transform="${tr}"><circle cx="50" cy="44" r="5.5" fill="${c}"/><path d="M50 51V68M50 56L41 63M50 56L59 61M50 68L43 81M50 68L57 81" stroke="${c}" stroke-width="5" stroke-linecap="round" fill="none"/></g>`;
+const bike=`<g fill="none" stroke="#000" stroke-width="4"><circle cx="36" cy="71" r="9"/><circle cx="64" cy="71" r="9"/><path d="M36 71L46 56H60L64 71M46 56L52 71L60 56M43 51H50"/></g>`;
+const car=(x,c)=>`<g fill="${c}"><rect x="${x}" y="46" width="22" height="14" rx="3"/><rect x="${x+4}" y="37" width="14" height="11" rx="3"/><rect x="${x+1}" y="58" width="5" height="7"/><rect x="${x+16}" y="58" width="5" height="7"/></g>`;
+const stripes=(col)=>`<clipPath id="cl"><circle cx="50" cy="50" r="40"/></clipPath><g clip-path="url(#cl)" stroke="${col}" stroke-width="3">${[-24,-12,0,12,24].map(d=>`<path d="M${80+d} ${20+d}L${20+d} ${80+d}"/>`).join('')}</g>`;
+const road=inner=>`<rect x="0" y="0" width="100" height="100" rx="8" fill="#4a4f57"/><path d="M10 0V100M90 0V100" stroke="#fff" stroke-width="3"/>${inner}`;
+const SG={
+  stop:()=>`<path d="M92.5 67.6L67.6 92.5H32.4L7.5 67.6V32.4L32.4 7.5H67.6L92.5 32.4Z" fill="${R}" stroke="#fff" stroke-width="3"/>`+txt('STOP','#fff',26,59),
+  ceda:()=>`<path d="M6 13H94L50 91Z" fill="#fff" stroke="${R}" stroke-width="8" stroke-linejoin="round"/>`,
+  entrada:()=>`<circle cx="50" cy="50" r="46" fill="${R}"/><rect x="18" y="42" width="64" height="16" fill="#fff"/>`,
+  circulacion:()=>ring,
+  max:n=>ring+txt(n,'#000',n.length>2?32:38,63),
+  min:n=>disk+txt(n,'#fff',n.length>2?32:38,63),
+  rec:n=>sq()+txt(n,'#fff',40,64),
+  finmax:n=>`<circle cx="50" cy="50" r="42" fill="#fff" stroke="#999" stroke-width="3"/>`+txt(n,'#aaa',38,63)+stripes('#333'),
+  finprohib:()=>`<circle cx="50" cy="50" r="42" fill="#fff" stroke="#999" stroke-width="3"/>`+stripes('#333'),
+  noadel:()=>ring+car(25,R)+car(53,'#000'),
+  noestac:()=>`<circle cx="50" cy="50" r="41" fill="${B}" stroke="${R}" stroke-width="10"/><path d="M22 22L78 78" stroke="${R}" stroke-width="10"/>`,
+  noparar:()=>`<circle cx="50" cy="50" r="41" fill="${B}" stroke="${R}" stroke-width="10"/><path d="M22 22L78 78M78 22L22 78" stroke="${R}" stroke-width="10"/>`,
+  der:()=>disk+arrow('#fff',90),
+  recto:()=>disk+arrow('#fff'),
+  bici:()=>disk+`<g transform="translate(50 50) scale(1.1) translate(-50 -62)"><g fill="none" stroke="#fff" stroke-width="4"><circle cx="36" cy="71" r="9"/><circle cx="64" cy="71" r="9"/><path d="M36 71L46 56H60L64 71M46 56L52 71L60 56M43 51H50"/></g></g>`,
+  pcruce:()=>tri+`<path d="M50 38V82" stroke="#000" stroke-width="10"/><path d="M30 61H70" stroke="#000" stroke-width="4"/>`,
+  pcurva:()=>tri+`<path d="M44 82V66Q44 50 59 46" fill="none" stroke="#000" stroke-width="7"/><path d="M57 37L70 46L57 55Z" fill="#000"/>`,
+  ppeatones:()=>tri+person('translate(0 1)'),
+  pciclistas:()=>tri+`<g transform="translate(50 64) scale(.85) translate(-50 -64)">${bike}</g>`,
+  psemaforo:()=>tri+`<rect x="42" y="37" width="16" height="45" rx="4" fill="#000"/><circle cx="50" cy="46" r="5" fill="${R}"/><circle cx="50" cy="60" r="5" fill="${Y}"/><circle cx="50" cy="73" r="5" fill="#2bb24c"/>`,
+  prioridad:()=>`<path d="M50 4L96 50L50 96L4 50Z" fill="#fff" stroke="#333" stroke-width="2"/><path d="M50 18L82 50L50 82L18 50Z" fill="${Y}"/>`,
+  pasopeatones:()=>sq()+`<path d="M50 17L86 80H14Z" fill="#fff"/>`+person('translate(50 62) scale(.75) translate(-50 -62)'),
+  vao:()=>sq()+txt('VAO','#fff',22,36)+txt('2+','#fff',40,78),
+  autopista:()=>sq()+`<path d="M38 88L46 34M62 88L54 34" stroke="#fff" stroke-width="5"/><path d="M50 40V50M50 60V70M50 80V88" stroke="#fff" stroke-width="3"/><rect x="18" y="20" width="64" height="9" fill="#fff"/>`,
+  v20:()=>`<pattern id="pv" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="16" fill="${R}"/></pattern><rect x="8" y="8" width="84" height="84" fill="#fff" stroke="#333" stroke-width="2"/><rect x="8" y="8" width="84" height="84" fill="url(#pv)"/>`,
+  L:()=>`<rect x="8" y="8" width="84" height="84" rx="6" fill="#1f8a3b"/>`+txt('L','#fff',62,76),
+  panelx:()=>`<rect x="6" y="6" width="88" height="88" rx="6" fill="#111"/><path d="M28 28L72 72M72 28L28 72" stroke="${R}" stroke-width="10" stroke-linecap="round"/>`,
+  panelflecha:()=>`<rect x="6" y="6" width="88" height="88" rx="6" fill="#111"/>`+arrow('#2bd15a',180),
+  continua:()=>road(`<rect x="48" y="0" width="4" height="100" fill="#fff"/>`),
+  discontinua:()=>road(`<path d="M50 0V100" stroke="#fff" stroke-width="4" stroke-dasharray="14 12"/>`),
+  doble:()=>road(`<path d="M45 0V100M55 0V100" stroke="#fff" stroke-width="4" stroke-dasharray="14 12"/>`),
+  doblecont:()=>road(`<rect x="43" y="0" width="4" height="100" fill="#fff"/><rect x="53" y="0" width="4" height="100" fill="#fff"/>`),
+  mixta:()=>road(`<rect x="44" y="0" width="4" height="100" fill="#fff"/><path d="M54 0V100" stroke="#fff" stroke-width="4" stroke-dasharray="14 12"/>`),
+  cebreado:()=>road(`<path d="M50 4L64 96H36Z" fill="none" stroke="#fff" stroke-width="3"/><clipPath id="cz"><path d="M50 4L64 96H36Z"/></clipPath><g clip-path="url(#cz)" stroke="#fff" stroke-width="4">${[10,24,38,52,66,80,94].map(y=>`<path d="M30 ${y+8}L70 ${y-8}"/>`).join('')}</g>`),
+  transcont:()=>road(`<path d="M50 0V60" stroke="#fff" stroke-width="3"/><rect x="10" y="62" width="40" height="7" fill="#fff"/>`),
+  transdisc:()=>road(`<path d="M50 0V60" stroke="#fff" stroke-width="3"/><path d="M10 66H50" stroke="#fff" stroke-width="7" stroke-dasharray="7 5"/>`),
+  amarilla:()=>`<rect x="0" y="0" width="100" height="100" rx="8" fill="#4a4f57"/><rect x="0" y="70" width="100" height="30" fill="#bfc3c8"/><rect x="0" y="66" width="100" height="6" fill="${Y}"/>`,
+  semambar:()=>`<rect x="32" y="4" width="36" height="92" rx="8" fill="#222"/><circle cx="50" cy="22" r="11" fill="#5a1b1b"/><circle cx="50" cy="50" r="11" fill="${Y}"/><circle cx="50" cy="78" r="11" fill="#173d22"/>`,
+  semflecha:()=>`<rect x="32" y="4" width="36" height="92" rx="8" fill="#222"/><circle cx="50" cy="22" r="11" fill="${R}"/><circle cx="50" cy="50" r="11" fill="#4a3d10"/><circle cx="50" cy="78" r="11" fill="#173d22"/><path d="M43 78H55M51 72L57 78L51 84" stroke="#2bd15a" stroke-width="3" fill="none"/>`,
+  noizq:()=>ring+`<path d="M58 76V52Q58 42 48 42H38" fill="none" stroke="#000" stroke-width="8"/><path d="M40 31L25 42L40 53Z" fill="#000"/><path d="M21 21L79 79" stroke="${R}" stroke-width="8"/>`,
+  estlimitado:()=>`<rect x="4" y="4" width="92" height="92" fill="#fff" stroke="#000" stroke-width="6"/><g transform="translate(50 50) scale(.72) translate(-50 -50)"><circle cx="50" cy="50" r="41" fill="${B}" stroke="${R}" stroke-width="10"/><path d="M22 22L78 78" stroke="${R}" stroke-width="10"/></g>`,
+  nomercancias:()=>ring+`<g fill="#000"><rect x="24" y="38" width="32" height="22"/><path d="M57 45H68L75 53V60H57Z"/><circle cx="33" cy="63" r="5"/><circle cx="67" cy="63" r="5"/></g>`,
+  nomotos:()=>ring+`<g fill="none" stroke="#000" stroke-width="4"><circle cx="33" cy="61" r="8"/><circle cx="67" cy="61" r="8"/><path d="M33 61L45 49H58L67 61M42 45H53M58 49L62 40"/></g>`,
+  senda:()=>sq()+person('translate(32 54) scale(.8) translate(-50 -62)','#fff')+`<g transform="translate(66 52) scale(.62) translate(-50 -62)" fill="none" stroke="#fff" stroke-width="5"><circle cx="36" cy="71" r="9"/><circle cx="64" cy="71" r="9"/><path d="M36 71L46 56H60L64 71M46 56L52 71L60 56M43 51H50"/></g><path d="M50 22V82" stroke="#fff" stroke-width="2"/>`,
+  unico:()=>sq()+arrow('#fff'),
+  pninos:()=>tri+person('translate(43 64) scale(.7) translate(-50 -62)')+person('translate(58 66) scale(.6) translate(-50 -62)'),
+  medicamento:()=>`<path d="M50 8L94 87H6Z" fill="#fff" stroke="${R}" stroke-width="8" stroke-linejoin="round"/>`+car(39,'#000')
+};
+const draw=spec=>{if(!spec)return'';const [k,a]=spec.split(':');const f=SG[k];return f?`<svg viewBox="0 0 100 100" role="img" aria-label="Imagen de la pregunta">${f(a||'')}</svg>`:''};
+
+// ---------- Estado ----------
+const K='teorico-dgt-v2';
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+const fresh=()=>({ok:0,ko:0,w:{},day:today(),hoy:0,last:[],tema:'all'});
+let S=fresh();
+try{const r=JSON.parse(localStorage.getItem(K));if(r)S=Object.assign(S,r)}catch(e){}
+if(S.day!==today()){S.day=today();S.hoy=0}
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const count=t=>Q.filter(x=>x.t===t).length;
+$('tema-sel').innerHTML=`<option value="all">Todos los temas (${Q.length})</option><option value="top">★ Las más falladas en el examen (${Q.filter(x=>x.top).length})</option><option value="fallos">Solo las que he fallado</option>`+TEMAS.map((n,i)=>`<option value="${i}">${i}. ${esc(n)} (${count(i)})</option>`).join('');
+$('tema-sel').value=S.tema;
+$('total').textContent=Q.length;
+
+function stats(){
+  $('sHoy').textContent=S.hoy;
+  const t=S.ok+S.ko;
+  $('sPct').textContent=t?Math.round(S.ok*100/t)+'%':'–';
+  $('sKo').textContent=Object.values(S.w).filter(v=>v>0).length;
+}
+
+function pool(){
+  if(S.tema==='fallos'){const p=Q.filter(x=>S.w[x.id]>0);return p.length?p:Q}
+  if(S.tema==='top')return Q.filter(x=>x.top);
+  if(S.tema==='all')return Q;
+  return Q.filter(x=>x.t===+S.tema);
+}
+function pick(){
+  const p=pool(),avoid=new Set(S.last.slice(0,Math.max(0,Math.min(25,p.length-3))));
+  let c=p.filter(x=>!avoid.has(x.id));if(!c.length)c=p;
+  let tot=0;const ws=c.map(x=>{const w=(x.top?2:1)+3*(S.w[x.id]||0);tot+=w;return w});
+  let r=Math.random()*tot;
+  for(let i=0;i<c.length;i++){r-=ws[i];if(r<=0)return c[i]}
+  return c[c.length-1];
+}
+
+let cur;
+function show(){
+  cur=pick();
+  S.last=[cur.id,...S.last.filter(x=>x!==cur.id)].slice(0,30);save();
+  $('tema').textContent=(cur.top?'★ De las más falladas · ':'')+'Tema '+cur.t+' · '+TEMAS[cur.t];
+  $('img').innerHTML=draw(cur.img);
+  $('img').style.display=cur.img?'flex':'none';
+  $('q').textContent=cur.q;
+  const order=[0,1,2].sort(()=>Math.random()-.5);
+  $('opts').innerHTML=order.map((k,j)=>`<button class="opt" data-k="${k}"><i>${'ABC'[j]}</i><span>${esc(cur.o[k])}</span></button>`).join('');
+  $('fb').className='fb';$('next').className='next';
+}
+
+$('opts').addEventListener('click',e=>{
+  const b=e.target.closest('.opt');if(!b||b.disabled)return;
+  const k=+b.dataset.k,good=k===cur.c;
+  document.querySelectorAll('.opt').forEach(x=>{x.disabled=true;if(+x.dataset.k===cur.c)x.classList.add('ok')});
+  if(!good)b.classList.add('ko');
+  S.hoy++;
+  if(good){S.ok++;if(S.w[cur.id])S.w[cur.id]--}else{S.ko++;S.w[cur.id]=(S.w[cur.id]||0)+1}
+  save();stats();
+  const fb=$('fb');
+  fb.style.background=good?'var(--ok)':'var(--ko)';
+  fb.innerHTML=`<strong>${good?'¡Correcto!':'Fallo'}</strong><p>${good?'':'La buena es: '+esc(cur.o[cur.c])+'. '}${esc(cur.e)}</p>`;
+  fb.className='fb show';$('next').className='next show';
+});
+$('next').addEventListener('click',show);
+$('tema-sel').addEventListener('change',e=>{S.tema=e.target.value;save();show()});
+$('reset').addEventListener('click',()=>{
+  const b=$('reset');
+  if(b.dataset.c){const t=S.tema;S=fresh();S.tema=t;save();stats();b.textContent='Borrar mis estadísticas';delete b.dataset.c}
+  else{b.dataset.c=1;b.textContent='Pulsa otra vez para confirmar'}
+});
+
+stats();show();
+}
+</script>
+<script>if("serviceWorker" in navigator){addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))}</script>
+</body>
+</html>
